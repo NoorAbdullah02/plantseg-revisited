@@ -1,0 +1,94 @@
+"""Whole-image inference at the official eval scale and single-disease fusion rules.
+
+Full-resolution upsampling is done in row chunks with grid_sample, numerically identical to
+F.interpolate(mode='bilinear', align_corners=False) (unit-tested), so 6000x5400 images do not need a
+116 x H x W probability tensor in memory.
+
+fusion modes (all deterministic, chosen on VAL only):
+  none     : plain per-pixel argmax over 116 classes.
+  single   : keep the lesion/background decision of the argmax, then relabel every lesion pixel with the ONE disease
+             that has the largest summed probability over the predicted lesion area (PlantSeg masks contain exactly one
+             disease per image; verified in the dataset audit).
+  cls      : as `single` but the disease is taken from the image-level classification head.
+  cls+pix  : disease = argmax of log p_cls + log(normalised mean pixel disease prob over lesion area).
+"""
+import torch
+import torch.nn.functional as F
+
+FUSIONS = ("none", "single", "cls", "cls+pix")
+
+
+@torch.no_grad()
+def predict_lowres(model, x, flip=False, pad_to=32, amp_dtype=torch.bfloat16):
+    """x: (1,3,h,w) normalised. Returns softmax probs at the network input resolution (1,C,h,w) and cls probs or None."""
+    h, w = x.shape[2:]
+    ph, pw = (-h) % pad_to, (-w) % pad_to
+    xp = F.pad(x, (0, pw, 0, ph))
+    seg_sum, cls_sum, n = 0, None, 0
+    views = [xp] + ([xp.flip(3)] if flip else [])
+    for k, v in enumerate(views):
+        with torch.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
+            o = model(v)
+        s = o["seg"].float()
+        if k == 1:
+            s = s.flip(3)
+        seg_sum = seg_sum + s[:, :, :h, :w].softmax(1)
+        if "cls" in o:
+            c = o["cls"].float().softmax(1)
+            cls_sum = c if cls_sum is None else cls_sum + c
+        n += 1
+    return seg_sum / n, (cls_sum / n if cls_sum is not None else None)
+
+
+def _row_chunks(probs, out_hw, rows):
+    """Yield (y0, y1, chunk_probs) of the bilinear (align_corners=False) upsampling of probs to out_hw."""
+    _, C, h, w = probs.shape
+    H, W = out_hw
+    dev = probs.device
+    # normalised x coordinate of each output column (align_corners=False convention), shared by all chunks
+    xs = ((torch.arange(W, device=dev, dtype=torch.float32) + 0.5) / W) * 2 - 1
+    for y0 in range(0, H, rows):
+        y1 = min(H, y0 + rows)
+        ys = ((torch.arange(y0, y1, device=dev, dtype=torch.float32) + 0.5) / H) * 2 - 1
+        gy, gx = torch.meshgrid(ys, xs, indexing="ij")
+        grid = torch.stack([gx, gy], -1).unsqueeze(0)
+        yield y0, y1, F.grid_sample(probs, grid, mode="bilinear", padding_mode="border", align_corners=False)
+
+
+@torch.no_grad()
+def predict_labels(probs, cls_probs, out_hw, modes=("none",), max_elems=2 ** 27):
+    """Full-resolution label maps for each fusion mode, computed chunk-wise. Returns {mode: (H,W) long tensor}."""
+    C = probs.shape[1]
+    H, W = out_hw
+    rows = max(1, max_elems // (C * W))
+    pred = torch.empty((H, W), dtype=torch.long, device=probs.device)
+    dis_sum = torch.zeros(C - 1, device=probs.device, dtype=torch.float64)
+    for y0, y1, p in _row_chunks(probs, out_hw, rows):
+        a = p[0].argmax(0)
+        pred[y0:y1] = a
+        les = a != 0
+        if les.any():
+            dis_sum += p[0, 1:][:, les].sum(1).double()
+    lesion = pred != 0
+    out = {}
+    for m in modes:
+        if m == "none" or not lesion.any():
+            out[m] = pred
+            continue
+        if m == "single":
+            c = dis_sum.argmax() + 1
+        elif m == "cls":
+            if cls_probs is None:
+                continue
+            c = cls_probs[0].argmax() + 1
+        elif m == "cls+pix":
+            if cls_probs is None:
+                continue
+            pix = dis_sum / dis_sum.sum()
+            c = (cls_probs[0].double().clamp_min(1e-8).log() + pix.clamp_min(1e-8).log()).argmax() + 1
+        else:
+            raise ValueError(m)
+        o = torch.zeros_like(pred)
+        o[lesion] = c
+        out[m] = o
+    return out

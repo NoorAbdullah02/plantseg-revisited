@@ -1,0 +1,151 @@
+#!/usr/bin/env python
+"""Evaluate a checkpoint on val or (locked) test with the full metric suite.
+
+python -m src.evaluation.evaluate --ckpt checkpoints/<run>/best_single_mIoU.pth --split val --fusion single
+Test evaluation requires --i_confirm_final_test so it is never run by accident during development; every test
+evaluation is appended to results/test_eval_log.jsonl (an audit trail of how often the test set was touched).
+"""
+import argparse
+import json
+import os
+import time
+
+import cv2
+import numpy as np
+import pandas as pd
+import torch
+from torch.utils.data import DataLoader
+
+from src.datasets.plantseg import NUM_CLASSES, PlantSegEval, build_manifest
+from src.evaluation.inference import predict_labels, predict_lowres
+from src.metrics.boundary import BoundaryAccumulator
+from src.metrics.seg_metrics import ConfusionMatrix, binary_lesion_iou
+from src.trainers.train import build_model
+
+SIZE_BINS = [(0, 0.001, "tiny"), (0.001, 0.01, "small"), (0.01, 0.05, "medium"), (0.05, 1.01, "large")]
+MIN_COMPONENT_PX = 17  # components <=16 px are annotation specks (audit) -> excluded from lesion-size analysis
+
+
+def component_stats(pred, gt):
+    """Per GT lesion component: relative area and fraction of its pixels predicted with the correct class."""
+    rows = []
+    area = gt.size
+    for c in np.unique(gt):
+        if c == 0 or c == 255:
+            continue
+        n, lab, st, _ = cv2.connectedComponentsWithStats((gt == c).astype(np.uint8), connectivity=8)
+        hit = (pred == c)
+        for k in range(1, n):
+            a = st[k, cv2.CC_STAT_AREA]
+            if a < MIN_COMPONENT_PX:
+                continue
+            comp = lab == k
+            rows.append((int(c), a / area, float(hit[comp].mean())))
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ckpt", required=True)
+    ap.add_argument("--split", choices=["val", "test"], required=True)
+    ap.add_argument("--fusion", default="none")
+    ap.add_argument("--flip", action="store_true")
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--i_confirm_final_test", action="store_true")
+    ap.add_argument("--no_boundary", action="store_true")
+    a = ap.parse_args()
+    if a.split == "test" and not a.i_confirm_final_test:
+        raise SystemExit("test split is locked; pass --i_confirm_final_test for the final evaluation only")
+
+    ck = torch.load(a.ckpt, map_location="cpu", weights_only=False)
+    cfg = ck["config"]
+    cfg["model"]["pretrained"] = False
+    model = build_model(cfg).cuda().to(memory_format=torch.channels_last)
+    model.load_state_dict(ck["model"])
+    model.eval()
+    man = build_manifest(cfg["data_root"], a.split)
+    dedup = set()
+    if a.split == "test":
+        dedup = set(pd.read_csv("results/audit/test_images_with_trainval_duplicates.csv").stem)
+    dl = DataLoader(PlantSegEval(man, tuple(cfg["data"]["scale"])), 1, num_workers=6, pin_memory=True)
+
+    run = os.path.basename(os.path.dirname(a.ckpt))
+    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt)[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}")
+    os.makedirs(out, exist_ok=True)
+    cm = ConfusionMatrix(NUM_CLASSES, device="cuda")
+    cm_dedup = ConfusionMatrix(NUM_CLASSES, device="cuda")
+    bacc = BoundaryAccumulator(NUM_CLASSES)
+    per_img, comps = [], []
+    torch.cuda.reset_peak_memory_stats()
+    lat = []
+    for x, y, stem in dl:
+        stem = stem[0]
+        x, y = x.cuda(non_blocking=True), y.cuda(non_blocking=True)[0]
+        torch.cuda.synchronize(); t0 = time.time()
+        probs, cls = predict_lowres(model, x, flip=a.flip)
+        pred = predict_labels(probs, cls, y.shape, (a.fusion,))[a.fusion]
+        torch.cuda.synchronize(); lat.append(time.time() - t0)
+        cm.update(pred, y)
+        if stem not in dedup:
+            cm_dedup.update(pred, y)
+        p, g = pred.cpu().numpy(), y.cpu().numpy()
+        if not a.no_boundary:
+            bacc.update(p, g)
+        gc = int(g[g > 0][0]) if (g > 0).any() else 0
+        les = p[p > 0]
+        pc = int(np.bincount(les).argmax()) if les.size else 0
+        # sparse per-image confusion stats for paired bootstrap of dataset-level metrics
+        cls_ids = np.union1d(np.unique(g), np.unique(p))
+        stats = {int(c): [int(((p == c) & (g == c)).sum()), int((p == c).sum()), int((g == c).sum())] for c in cls_ids}
+        per_img.append(dict(stem=stem, gt_class=gc, pred_major_class=pc,
+                            img_cls_pred=int(cls[0].argmax()) + 1 if cls is not None else None,
+                            fg_iou=float(((p > 0) & (g > 0)).sum() / max(((p > 0) | (g > 0)).sum(), 1)),
+                            dedup_excluded=stem in dedup, stats=json.dumps(stats)))
+        comps += [(stem, *c) for c in component_stats(p, g)]
+
+    r = cm.compute()
+    res = dict(ckpt=a.ckpt, split=a.split, fusion=a.fusion, flip=a.flip, n_images=len(man), train_iter=ck.get("iter"),
+               mIoU=r["mIoU"], mAcc=r["mAcc"], mDice=r["mDice"], aAcc=r["aAcc"], **binary_lesion_iou(cm.mat.cpu().numpy()),
+               latency_ms_mean=1000 * float(np.mean(lat[5:])), peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30,
+               n_params_M=sum(q.numel() for q in model.parameters()) / 1e6)
+    if not a.no_boundary:
+        b = bacc.compute(); res.update(mBF1=b["mBF1"], mBoundaryIoU=b["mBoundaryIoU"])
+    if a.split == "test":
+        rd = cm_dedup.compute(); res.update(dedup_n_images=len(man) - len(dedup), dedup_mIoU=rd["mIoU"], dedup_mAcc=rd["mAcc"])
+    pi = pd.DataFrame(per_img)
+    res["image_disease_acc_majority"] = float((pi.gt_class == pi.pred_major_class).mean())
+    if pi.img_cls_pred.notna().all():
+        res["image_disease_acc_cls_head"] = float((pi.gt_class == pi.img_cls_pred).mean())
+    # rare-class analysis: train-frequency tertiles (fixed from train image counts)
+    cd = pd.read_csv("results/audit/class_distribution.csv").set_index("class_id")
+    fg = cd.loc[1:, "train_images"]
+    terc = pd.qcut(fg.rank(method="first"), 3, labels=["rare", "medium", "frequent"])
+    for t in ["rare", "medium", "frequent"]:
+        ids = terc[terc == t].index.values
+        res[f"mIoU_{t}"] = float(np.nanmean(r["IoU"][ids])); res[f"mAcc_{t}"] = float(np.nanmean(r["Acc"][ids]))
+    cdf = pd.DataFrame(comps, columns=["stem", "class_id", "rel_area", "recall"])
+    for lo, hi, nm in SIZE_BINS:
+        s = cdf[(cdf.rel_area >= lo) & (cdf.rel_area < hi)]
+        res[f"lesion_recall_{nm}"] = float(s.recall.mean()) if len(s) else None
+        res[f"lesion_detect50_{nm}"] = float((s.recall >= 0.5).mean()) if len(s) else None
+        res[f"n_lesions_{nm}"] = int(len(s))
+    names = cd.name.values
+    pc = pd.DataFrame(dict(class_id=range(NUM_CLASSES), name=names, IoU=r["IoU"], Acc=r["Acc"], Dice=r["Dice"],
+                           Precision=r["Precision"], gt_pixels=r["gt_pixels"], pred_pixels=r["pred_pixels"],
+                           train_images=cd.train_images.values))
+    if not a.no_boundary:
+        pc["BF1"] = b["BF1"]; pc["BoundaryIoU"] = b["BoundaryIoU"]
+    pc.to_csv(os.path.join(out, "per_class.csv"), index=False)
+    pi.to_csv(os.path.join(out, "per_image.csv"), index=False)
+    cdf.to_csv(os.path.join(out, "lesion_components.csv"), index=False)
+    np.save(os.path.join(out, "confusion.npy"), cm.mat.cpu().numpy())
+    json.dump(res, open(os.path.join(out, "metrics.json"), "w"), indent=2)
+    if a.split == "test":
+        with open("results/test_eval_log.jsonl", "a") as f:
+            f.write(json.dumps(dict(time=time.strftime("%Y-%m-%d %H:%M:%S"), **{k: res[k] for k in
+                                    ("ckpt", "fusion", "flip", "mIoU", "mAcc")})) + "\n")
+    print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in res.items()}, indent=1))
+
+
+if __name__ == "__main__":
+    main()

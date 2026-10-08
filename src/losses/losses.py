@@ -1,0 +1,64 @@
+"""Segmentation losses. Class priors/weights are computed from TRAIN pixel counts only (results/audit/class_distribution.csv)."""
+import numpy as np
+import pandas as pd
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+IGNORE = 255
+
+
+def train_class_prior(csv="results/audit/class_distribution.csv"):
+    d = pd.read_csv(csv).sort_values("class_id")
+    p = d.train_pixels.values.astype(np.float64)
+    return torch.tensor(p / p.sum(), dtype=torch.float32)
+
+
+def soft_dice_loss(logits, target, ignore=IGNORE, eps=1.0):
+    """Multi-class soft Dice averaged over classes present in the batch GT."""
+    valid = (target != ignore)
+    t = target.clone(); t[~valid] = 0
+    p = logits.float().softmax(1) * valid.unsqueeze(1)
+    oh = F.one_hot(t, logits.shape[1]).permute(0, 3, 1, 2).float() * valid.unsqueeze(1)
+    inter = (p * oh).sum((0, 2, 3)); den = p.sum((0, 2, 3)) + oh.sum((0, 2, 3))
+    present = oh.sum((0, 2, 3)) > 0
+    dice = (2 * inter + eps) / (den + eps)
+    return 1 - dice[present].mean()
+
+
+class SegLoss(nn.Module):
+    """CE (+ optional logit adjustment, class weights, dice) on main/aux heads + optional image-level CE.
+
+    logit_adjust_tau: Menon et al. 2021 logit-adjusted loss; adds tau*log(prior) to logits during TRAINING only.
+    class_weight   : 'none' | 'inv_sqrt' (w_c ∝ prior_c^-1/2, normalised to mean 1, clipped to [0.1, 10]).
+    """
+
+    def __init__(self, num_classes=116, aux_w=0.4, dice_w=0.0, cls_w=0.0, logit_adjust_tau=0.0,
+                 class_weight="none", prior=None):
+        super().__init__()
+        self.aux_w, self.dice_w, self.cls_w, self.tau = aux_w, dice_w, cls_w, logit_adjust_tau
+        prior = prior if prior is not None else train_class_prior()
+        self.register_buffer("log_prior", prior.clamp_min(1e-12).log())
+        w = None
+        if class_weight == "inv_sqrt":
+            w = prior.clamp_min(1e-12) ** -0.5
+            w = (w / w.mean()).clamp(0.1, 10.0)
+        elif class_weight != "none":
+            raise ValueError(class_weight)
+        self.register_buffer("w", w if w is not None else torch.ones(num_classes))
+        self.use_w = w is not None
+
+    def _ce(self, logits, y):
+        if self.tau:
+            logits = logits + self.tau * self.log_prior.view(1, -1, 1, 1).to(logits.dtype)
+        return F.cross_entropy(logits.float(), y, weight=self.w if self.use_w else None, ignore_index=IGNORE)
+
+    def forward(self, out, y, img_cls=None):
+        parts = {"ce": self._ce(out["seg"], y)}
+        if "aux" in out and self.aux_w:
+            parts["aux"] = self.aux_w * self._ce(out["aux"], y)
+        if self.dice_w:
+            parts["dice"] = self.dice_w * soft_dice_loss(out["seg"], y)
+        if "cls" in out and self.cls_w and img_cls is not None:
+            parts["cls"] = self.cls_w * F.cross_entropy(out["cls"].float(), img_cls - 1, label_smoothing=0.1)
+        return sum(parts.values()), {k: float(v.detach()) for k, v in parts.items()}

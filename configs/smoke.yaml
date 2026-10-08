@@ -1,0 +1,4 @@
+model: {backbone: convnext_tiny.fb_in22k, grad_ckpt: false, cls_head: true}
+train: {batch: 2, val_interval: 1, val_fusion: [none, single, cls, cls+pix]}
+data: {num_workers: 2}
+loss: {cls_w: 0.2}

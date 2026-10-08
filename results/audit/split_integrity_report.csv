@@ -1,0 +1,4 @@
+split,n_images,n_masks,n_classes_present,unreadable,size_mismatch,empty_masks,multi_class_masks,label_metadata_mismatch,metadata_split_mismatch,exact_dups_with_other_splits
+train,5367,5367,115,0,4,0,0,8,0,119
+val,846,846,114,0,0,0,0,0,0,48
+test,1561,1561,114,0,4,0,0,4,0,90

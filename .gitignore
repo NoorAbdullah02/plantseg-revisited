@@ -1,0 +1,9 @@
+checkpoints/
+third_party/
+logs/
+__pycache__/
+*.pth
+*.npy
+results/eval/_pipeline_test/
+experiments/*_smoke/
+.pytest_cache/
