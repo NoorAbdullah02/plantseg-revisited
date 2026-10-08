@@ -8,3 +8,7 @@
   score = (val mIoU + val mAcc)/2 at the final pilot iteration, fusion 'none'; ties < 0.1 pt -> fewer params.
   Implemented in scripts/select_backbone.py; full runs A0 (baseline), A1 (image-level head, H1), A2 (logit adjustment, H2)
   start automatically after the pilots (scripts/auto_pipeline.sh).
+- 21:58 Pilot results (val, 8k iters, fusion none, mIoU/mAcc): ConvNeXt-B IN-22k 34.79/49.54; ConvNeXt-B DINOv3 23.80/36.21;
+  ViT-B DINOv3 27.92/42.01. Both self-supervised DINOv3 backbones learn markedly slower under the shared recipe.
+- **Decision (val-only):** replaced the 4th pilot (ConvNeXt-L DINOv3, stopped within minutes, no validation results) with
+  ConvNeXt-L IN-22k, the direct analogue of the published best model. Selection rule unchanged.
