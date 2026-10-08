@@ -1,0 +1,19 @@
+model:
+  backbone: convnext_large.fb_in22k
+  grad_ckpt: true
+  vit_indices: null
+sched:
+  iters: 40000
+  warmup: 1500
+train:
+  accum: 2
+  batch: 4
+  val_fusion:
+  - none
+  - single
+  val_interval: 2000
+data:
+  pixel_weights:
+    size_w: 1.0
+    size_ref: 0.01
+    size_cap: 4.0

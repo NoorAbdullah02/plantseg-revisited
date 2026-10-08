@@ -29,7 +29,7 @@ DEFAULTS = dict(
     model=dict(backbone="convnext_base.fb_in22k", pretrained=True, head_ch=512, aux=True, cls_head=False,
                grad_ckpt=False, drop_path=0.3, vit_indices=None),
     data=dict(crop=512, scale=[2048, 512], ratio_range=[0.5, 2.0], cat_max_ratio=0.75, sampler="random",
-              rcs_temp=0.0, num_workers=8),
+              rcs_temp=0.0, num_workers=8, pixel_weights=None),
     optim=dict(lr=1e-4, wd=0.05, backbone_lr_mult=1.0, layer_decay=0.9, betas=[0.9, 0.999], clip_grad=None),
     sched=dict(iters=40000, warmup=1500, power=1.0, min_lr=0.0),
     train=dict(batch=8, accum=1, amp="bf16", channels_last=True, val_interval=2000, log_interval=50,
@@ -150,7 +150,8 @@ def main():
         if a.overfit:
             tr_m = tr_m.head(16); va_m = tr_m
     d = cfg["data"]
-    tr_ds = PlantSegTrain(tr_m, d["crop"], tuple(d["scale"]), tuple(d["ratio_range"]), d["cat_max_ratio"])
+    tr_ds = PlantSegTrain(tr_m, d["crop"], tuple(d["scale"]), tuple(d["ratio_range"]), d["cat_max_ratio"],
+                          d["pixel_weights"])
     va_ds = PlantSegEval(va_m, tuple(d["scale"]))
     t = cfg["train"]
     if d["sampler"] == "class_balanced":
@@ -206,16 +207,17 @@ def main():
         opt.zero_grad(set_to_none=True)
         for _ in range(t["accum"]):
             try:
-                x, y, c = next(data_iter)
+                x, y, c, pw = next(data_iter)
             except StopIteration:
                 data_iter = iter(tr_dl)
-                x, y, c = next(data_iter)
+                x, y, c, pw = next(data_iter)
             x = x.cuda(non_blocking=True); y = y.cuda(non_blocking=True); c = c.cuda(non_blocking=True)
+            pw = pw.cuda(non_blocking=True) if pw.numel() else None
             if t["channels_last"]:
                 x = x.contiguous(memory_format=torch.channels_last)
             with torch.autocast("cuda", dtype=amp, enabled=amp is not None):
                 outp = model(x)
-            loss, parts = crit(outp, y, c)
+            loss, parts = crit(outp, y, c, pw)
             if not torch.isfinite(loss):
                 raise FloatingPointError(f"non-finite loss at iter {it}: {parts}")
             scaler.scale(loss / t["accum"]).backward()

@@ -100,3 +100,15 @@ def test_checkpointed_loss_matches_plain():
     l2 = F.cross_entropy(up, y, ignore_index=255) + 0.5 * soft_dice_loss(up - prior.log().view(1, -1, 1, 1), y)
     l2.backward()
     assert torch.allclose(l1, l2, atol=1e-6) and torch.allclose(g1, lr.grad, atol=1e-6)
+
+
+def test_unit_pixel_weights_equal_plain_ce():
+    from src.losses.losses import SegLoss
+    torch.manual_seed(1)
+    lr = torch.randn(2, 5, 8, 8)
+    y = torch.randint(0, 5, (2, 32, 32)); y[1, :3] = 255
+    crit = SegLoss(5, aux_w=0, prior=torch.full((5,), 0.2))
+    w = (y != 255).float()
+    a, _ = crit({"seg": lr}, y)
+    b, _ = crit({"seg": lr}, y, pixel_w=w)
+    assert torch.allclose(a, b, atol=1e-6)

@@ -1,0 +1,54 @@
+data:
+  cat_max_ratio: 0.75
+  crop: 512
+  num_workers: 8
+  ratio_range:
+  - 0.5
+  - 2.0
+  rcs_temp: 0.0
+  sampler: random
+  scale:
+  - 2048
+  - 512
+data_root: /Research/PlantSeg/dataset
+loss:
+  aux_w: 0.4
+  class_weight: none
+  cls_w: 0.0
+  dice_w: 0.0
+  logit_adjust_tau: 0.0
+model:
+  aux: true
+  backbone: convnext_large.fb_in22k
+  cls_head: false
+  drop_path: 0.3
+  grad_ckpt: true
+  head_ch: 512
+  pretrained: true
+  vit_indices: null
+optim:
+  backbone_lr_mult: 1.0
+  betas:
+  - 0.9
+  - 0.999
+  clip_grad: null
+  layer_decay: 0.9
+  lr: 0.0001
+  wd: 0.05
+sched:
+  iters: 40000
+  min_lr: 0.0
+  power: 1.0
+  warmup: 1500
+seed: 0
+train:
+  accum: 2
+  amp: bf16
+  batch: 4
+  channels_last: true
+  log_interval: 50
+  max_val_images: null
+  val_fusion:
+  - none
+  - single
+  val_interval: 2000

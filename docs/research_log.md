@@ -12,3 +12,8 @@
   ViT-B DINOv3 27.92/42.01. Both self-supervised DINOv3 backbones learn markedly slower under the shared recipe.
 - **Decision (val-only):** replaced the 4th pilot (ConvNeXt-L DINOv3, stopped within minutes, no validation results) with
   ConvNeXt-L IN-22k, the direct analogue of the published best model. Selection rule unchanged.
+- 23:47 Backbone selected by the pre-declared rule: ConvNeXt-L IN-22k (val 8k: 36.24/50.57; single 37.70/51.53).
+  A0 (baseline, 40k) started automatically; A1 (image-level head), A2 (logit adjustment) queued.
+- H3/H4 implemented as per-pixel loss weights (src/datasets/plantseg.py::pixel_weight_map; tested).
+  Hyper-parameters fixed a priori (no tuning yet): A3 size_w=1.0, size_ref=1% crop area, cap 4; A4 bnd_w=1.0, 3 px band.
+  Queued after A2 via scripts/chain_after.sh.

@@ -49,23 +49,28 @@ class SegLoss(nn.Module):
         self.register_buffer("w", w if w is not None else torch.ones(num_classes))
         self.use_w = w is not None
 
-    def _ce_full(self, logits_lr, y):
+    def _ce_full(self, logits_lr, y, pw=None):
         logits = F.interpolate(logits_lr.float(), y.shape[-2:], mode="bilinear", align_corners=False)
         if self.tau:
             logits = logits + self.tau * self.log_prior.view(1, -1, 1, 1)
-        return F.cross_entropy(logits, y, weight=self.w if self.use_w else None, ignore_index=IGNORE)
+        if pw is None:
+            return F.cross_entropy(logits, y, weight=self.w if self.use_w else None, ignore_index=IGNORE)
+        # per-pixel weighted CE (H3/H4); normalised by the summed weights so the loss scale stays comparable
+        l = F.cross_entropy(logits, y, weight=self.w if self.use_w else None, ignore_index=IGNORE, reduction="none")
+        return (l * pw).sum() / pw.sum().clamp_min(1e-6)
 
-    def _ce(self, logits, y):
+    def _ce(self, logits, y, pw=None):
         """Upsample (if needed) + CE inside a checkpoint: the full-resolution logits are recomputed in backward."""
         if logits.requires_grad:
-            return checkpoint(self._ce_full, logits, y, use_reentrant=False)
-        return self._ce_full(logits, y)
+            return checkpoint(self._ce_full, logits, y, pw, use_reentrant=False)
+        return self._ce_full(logits, y, pw)
 
     def _dice_full(self, logits_lr, y):
         return soft_dice_loss(F.interpolate(logits_lr.float(), y.shape[-2:], mode="bilinear", align_corners=False), y)
 
-    def forward(self, out, y, img_cls=None):
-        parts = {"ce": self._ce(out["seg"], y)}
+    def forward(self, out, y, img_cls=None, pixel_w=None):
+        pw = pixel_w if pixel_w is not None and pixel_w.numel() else None
+        parts = {"ce": self._ce(out["seg"], y, pw)}
         if "aux" in out and self.aux_w:
             parts["aux"] = self.aux_w * self._ce(out["aux"], y)
         if self.dice_w:

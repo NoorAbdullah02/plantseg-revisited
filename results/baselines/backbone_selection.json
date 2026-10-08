@@ -1,0 +1,75 @@
+{
+  "rule": "(mIoU+mAcc)/2 on val, final pilot iter, fusion none",
+  "ranking": [
+    {
+      "run": "pilot_convnext_large_fb_in22k_s0",
+      "backbone": "convnext_large.fb_in22k",
+      "vit_indices": null,
+      "grad_ckpt": true,
+      "params": 234962856,
+      "iter": 8000,
+      "mIoU": 0.36242908384741734,
+      "mAcc": 0.5056694868735813,
+      "single_mIoU": 0.3769953751555102,
+      "single_mAcc": 0.5152610812155989,
+      "score": 0.4340492853604993
+    },
+    {
+      "run": "pilot_convnext_base_fb_in22k_s0",
+      "backbone": "convnext_base.fb_in22k",
+      "vit_indices": null,
+      "grad_ckpt": true,
+      "params": 122072936,
+      "iter": 8000,
+      "mIoU": 0.3478527849367275,
+      "mAcc": 0.49539890257051417,
+      "single_mIoU": 0.36216098751949477,
+      "single_mAcc": 0.5053356644845548,
+      "score": 0.42162584375362083
+    },
+    {
+      "run": "pilot_vit_base_dinov3_s0",
+      "backbone": "vit_base_patch16_dinov3.lvd1689m",
+      "vit_indices": [
+        2,
+        5,
+        8,
+        11
+      ],
+      "grad_ckpt": true,
+      "params": 121920936,
+      "iter": 8000,
+      "mIoU": 0.2792029081460547,
+      "mAcc": 0.4200767792933704,
+      "single_mIoU": 0.276550357558868,
+      "single_mAcc": 0.4166253935112535,
+      "score": 0.3496398437197126
+    },
+    {
+      "run": "pilot_convnext_base_dinov3_s0",
+      "backbone": "convnext_base.dinov3_lvd1689m",
+      "vit_indices": null,
+      "grad_ckpt": true,
+      "params": 122072936,
+      "iter": 8000,
+      "mIoU": 0.23803439093025436,
+      "mAcc": 0.36211193610602443,
+      "single_mIoU": 0.24494301794890969,
+      "single_mAcc": 0.3643465521071035,
+      "score": 0.3000731635181394
+    }
+  ],
+  "selected": {
+    "run": "pilot_convnext_large_fb_in22k_s0",
+    "backbone": "convnext_large.fb_in22k",
+    "vit_indices": null,
+    "grad_ckpt": true,
+    "params": 234962856,
+    "iter": 8000,
+    "mIoU": 0.36242908384741734,
+    "mAcc": 0.5056694868735813,
+    "single_mIoU": 0.3769953751555102,
+    "single_mAcc": 0.5152610812155989,
+    "score": 0.4340492853604993
+  }
+}

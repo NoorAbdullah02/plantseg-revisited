@@ -123,11 +123,45 @@ def normalize(img):
     return torch.from_numpy(((img.astype(np.float32) - MEAN) / STD).transpose(2, 0, 1).copy())
 
 
+def pixel_weight_map(mask, size_w=0.0, size_ref=0.01, size_cap=4.0, bnd_w=0.0, bnd_px=3):
+    """Per-pixel loss weights for the scale-aware (H3) and boundary-aware (H4) objectives, from the (cropped) GT mask.
+
+    size term : lesion pixels of a connected component with area a < size_ref*crop_area get
+                + size_w * min(sqrt(size_ref*crop_area / a) - 1, size_cap)   (small lesions up-weighted, large unchanged)
+    boundary  : pixels within bnd_px of any class boundary (both sides) get + bnd_w
+    Ignore pixels get weight 0 (they are also excluded by ignore_index).
+    """
+    w = np.ones(mask.shape, np.float32)
+    valid = mask != IGNORE_INDEX
+    if size_w > 0:
+        ref = size_ref * mask.size
+        for c in np.unique(mask[valid]):
+            if c == 0:
+                continue
+            n, lab, st, _ = cv2.connectedComponentsWithStats((mask == c).astype(np.uint8), connectivity=8)
+            areas = st[:, cv2.CC_STAT_AREA].astype(np.float32)
+            extra = np.zeros(n, np.float32)
+            small = areas[1:] < ref
+            extra[1:][small] = np.minimum(np.sqrt(ref / areas[1:][small]) - 1.0, size_cap)
+            w += size_w * extra[lab] * (lab > 0)
+    if bnd_w > 0:
+        m = np.where(valid, mask, 0).astype(np.uint8)
+        k = np.ones((3, 3), np.uint8)
+        edge = (cv2.dilate(m, k) != cv2.erode(m, k))
+        if bnd_px > 1:
+            edge = cv2.dilate(edge.astype(np.uint8), np.ones((2 * bnd_px - 1, 2 * bnd_px - 1), np.uint8)) > 0
+        w += bnd_w * edge
+    w[~valid] = 0.0
+    return w
+
+
 class PlantSegTrain(Dataset):
-    def __init__(self, manifest, crop=512, scale=(2048, 512), ratio_range=(0.5, 2.0), cat_max_ratio=0.75):
+    def __init__(self, manifest, crop=512, scale=(2048, 512), ratio_range=(0.5, 2.0), cat_max_ratio=0.75,
+                 pixel_weights=None):
         self.m = manifest
         self.crop = (crop, crop) if isinstance(crop, int) else tuple(crop)
         self.scale, self.ratio_range, self.cat_max_ratio = scale, ratio_range, cat_max_ratio
+        self.pw = pixel_weights if pixel_weights and (pixel_weights.get("size_w", 0) or pixel_weights.get("bnd_w", 0)) else None
 
     def __len__(self):
         return len(self.m)
@@ -150,7 +184,8 @@ class PlantSegTrain(Dataset):
         if ph > 0 or pw > 0:  # pad image with 0 (after normalisation, as mmseg SegDataPreProcessor), mask with ignore
             x = torch.nn.functional.pad(x, (0, pw, 0, ph), value=0.0)
             y = torch.nn.functional.pad(y, (0, pw, 0, ph), value=IGNORE_INDEX)
-        return x, y, int(r.meta_class)
+        w = torch.from_numpy(pixel_weight_map(y.numpy(), **self.pw)) if self.pw else torch.zeros(0)
+        return x, y, int(r.meta_class), w
 
 
 class PlantSegEval(Dataset):
