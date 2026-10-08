@@ -53,6 +53,8 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--i_confirm_final_test", action="store_true")
     ap.add_argument("--no_boundary", action="store_true")
+    ap.add_argument("--corruption", default=None)
+    ap.add_argument("--severity", type=int, default=0)
     a = ap.parse_args()
     if a.split == "test" and not a.i_confirm_final_test:
         raise SystemExit("test split is locked; pass --i_confirm_final_test for the final evaluation only")
@@ -67,10 +69,10 @@ def main():
     dedup = set()
     if a.split == "test":
         dedup = set(pd.read_csv("results/audit/test_images_with_trainval_duplicates.csv").stem)
-    dl = DataLoader(PlantSegEval(man, tuple(cfg["data"]["scale"])), 1, num_workers=6, pin_memory=True)
+    dl = DataLoader(PlantSegEval(man, tuple(cfg["data"]["scale"]), a.corruption, a.severity), 1, num_workers=6, pin_memory=True)
 
     run = os.path.basename(os.path.dirname(a.ckpt))
-    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt)[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}")
+    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt)[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}{f'__{a.corruption}{a.severity}' if a.corruption else ''}")
     os.makedirs(out, exist_ok=True)
     cm = ConfusionMatrix(NUM_CLASSES, device="cuda")
     cm_dedup = ConfusionMatrix(NUM_CLASSES, device="cuda")
@@ -104,7 +106,7 @@ def main():
         comps += [(stem, *c) for c in component_stats(p, g)]
 
     r = cm.compute()
-    res = dict(ckpt=a.ckpt, split=a.split, fusion=a.fusion, flip=a.flip, n_images=len(man), train_iter=ck.get("iter"),
+    res = dict(ckpt=a.ckpt, split=a.split, fusion=a.fusion, flip=a.flip, corruption=a.corruption, severity=a.severity, n_images=len(man), train_iter=ck.get("iter"),
                mIoU=r["mIoU"], mAcc=r["mAcc"], mDice=r["mDice"], aAcc=r["aAcc"], **binary_lesion_iou(cm.mat.cpu().numpy()),
                latency_ms_mean=1000 * float(np.mean(lat[5:])), peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30,
                n_params_M=sum(q.numel() for q in model.parameters()) / 1e6)

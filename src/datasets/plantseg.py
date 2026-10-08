@@ -156,8 +156,9 @@ class PlantSegTrain(Dataset):
 class PlantSegEval(Dataset):
     """Returns the resized, normalised image plus the full-resolution GT mask."""
 
-    def __init__(self, manifest, scale=(2048, 512)):
+    def __init__(self, manifest, scale=(2048, 512), corruption=None, severity=0):
         self.m, self.scale = manifest, scale
+        self.corruption, self.severity = corruption, severity
 
     def __len__(self):
         return len(self.m)
@@ -167,5 +168,8 @@ class PlantSegEval(Dataset):
         img, mask = load_image(r.img), load_mask(r["mask"])
         if img.shape[:2] != mask.shape:
             raise RuntimeError(f"size mismatch after EXIF transpose: {r.stem}")
+        if self.corruption:
+            from src.evaluation.corruptions import apply
+            img = apply(img, self.corruption, self.severity, r.stem)
         img, _ = resize_pair(img, None, rescale_keep_ratio(*mask.shape, self.scale))
         return normalize(img), torch.from_numpy(mask.astype(np.int64)), r.stem
