@@ -84,3 +84,19 @@ def test_boundary_perfect_and_empty():
     acc2 = BoundaryAccumulator(2)
     acc2.update(np.zeros_like(gt), gt)
     assert acc2.compute()["BF1"][1] == 0.0
+
+
+def test_checkpointed_loss_matches_plain():
+    import torch.nn.functional as F
+    from src.losses.losses import SegLoss
+    torch.manual_seed(0)
+    prior = torch.full((5,), 0.2)
+    lr = torch.randn(2, 5, 8, 8, requires_grad=True)
+    y = torch.randint(0, 5, (2, 32, 32)); y[0, :4] = 255
+    crit = SegLoss(5, aux_w=0, prior=prior, logit_adjust_tau=1.0, dice_w=0.5)
+    l1, _ = crit({"seg": lr}, y); l1.backward(); g1 = lr.grad.clone(); lr.grad = None
+    up = F.interpolate(lr, (32, 32), mode="bilinear", align_corners=False) + prior.log().view(1, -1, 1, 1)
+    from src.losses.losses import soft_dice_loss
+    l2 = F.cross_entropy(up, y, ignore_index=255) + 0.5 * soft_dice_loss(up - prior.log().view(1, -1, 1, 1), y)
+    l2.backward()
+    assert torch.allclose(l1, l2, atol=1e-6) and torch.allclose(g1, lr.grad, atol=1e-6)

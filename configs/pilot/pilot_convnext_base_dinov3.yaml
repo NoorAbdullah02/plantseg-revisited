@@ -1,4 +1,4 @@
 # Phase C pilot: backbone comparison on VAL only, identical recipe, short schedule (8k iters x batch 8).
-model: {backbone: convnext_base.dinov3_lvd1689m, grad_ckpt: false, cls_head: false, vit_indices: null}
+model: {backbone: convnext_base.dinov3_lvd1689m, grad_ckpt: true, cls_head: false, vit_indices: null}
 train: {batch: 4, accum: 2, val_interval: 2000, val_fusion: [none, single]}
 sched: {iters: 8000, warmup: 1000}

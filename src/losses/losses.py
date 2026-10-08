@@ -4,6 +4,7 @@ import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 IGNORE = 255
 
@@ -48,17 +49,28 @@ class SegLoss(nn.Module):
         self.register_buffer("w", w if w is not None else torch.ones(num_classes))
         self.use_w = w is not None
 
-    def _ce(self, logits, y):
+    def _ce_full(self, logits_lr, y):
+        logits = F.interpolate(logits_lr.float(), y.shape[-2:], mode="bilinear", align_corners=False)
         if self.tau:
-            logits = logits + self.tau * self.log_prior.view(1, -1, 1, 1).to(logits.dtype)
-        return F.cross_entropy(logits.float(), y, weight=self.w if self.use_w else None, ignore_index=IGNORE)
+            logits = logits + self.tau * self.log_prior.view(1, -1, 1, 1)
+        return F.cross_entropy(logits, y, weight=self.w if self.use_w else None, ignore_index=IGNORE)
+
+    def _ce(self, logits, y):
+        """Upsample (if needed) + CE inside a checkpoint: the full-resolution logits are recomputed in backward."""
+        if logits.requires_grad:
+            return checkpoint(self._ce_full, logits, y, use_reentrant=False)
+        return self._ce_full(logits, y)
+
+    def _dice_full(self, logits_lr, y):
+        return soft_dice_loss(F.interpolate(logits_lr.float(), y.shape[-2:], mode="bilinear", align_corners=False), y)
 
     def forward(self, out, y, img_cls=None):
         parts = {"ce": self._ce(out["seg"], y)}
         if "aux" in out and self.aux_w:
             parts["aux"] = self.aux_w * self._ce(out["aux"], y)
         if self.dice_w:
-            parts["dice"] = self.dice_w * soft_dice_loss(out["seg"], y)
+            parts["dice"] = self.dice_w * (checkpoint(self._dice_full, out["seg"], y, use_reentrant=False)
+                                           if out["seg"].requires_grad else self._dice_full(out["seg"], y))
         if "cls" in out and self.cls_w and img_cls is not None:
             parts["cls"] = self.cls_w * F.cross_entropy(out["cls"].float(), img_cls - 1, label_smoothing=0.1)
         return sum(parts.values()), {k: float(v.detach()) for k, v in parts.items()}

@@ -94,9 +94,14 @@ class Segmentor(nn.Module):
     def forward(self, x):
         H, W = x.shape[2:]
         feats = self.backbone(x)
-        out = {"seg": F.interpolate(self.decode(feats), (H, W), mode="bilinear", align_corners=False)}
-        if self.aux is not None and self.training:
-            out["aux"] = F.interpolate(self.aux(feats[2]), (H, W), mode="bilinear", align_corners=False)
+        seg = self.decode(feats)
+        if self.training:
+            # low-resolution logits; SegLoss upsamples to (H, W) inside a checkpoint to save memory (identical math)
+            out = {"seg": seg, "size": (H, W)}
+            if self.aux is not None:
+                out["aux"] = self.aux(feats[2])
+        else:
+            out = {"seg": F.interpolate(seg, (H, W), mode="bilinear", align_corners=False)}
         if self.cls_head is not None:
             out["cls"] = self.cls_head(feats[-1].float().mean((2, 3)))  # 115 disease logits (index = class_id - 1)
         return out
