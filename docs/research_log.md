@@ -23,3 +23,5 @@
 - Added: multi-scale + flip TTA in the evaluator (official PlantSeg tta ratios), optional EMA of weights (off in A0-A4).
 - Val TTA evaluation could not run beside A1 (OOM at a 3.1 GB cap); scheduled into the GPU gap after A2
   (scripts/chain_eval_then_train.sh): post-eval A0-A2 -> train A3, A4 -> post-eval A3, A4.
+- 2026-10-09 09:27 All runs stopped at the user's request. A1 stopped at ~iter 3100; resumable from last.pth (iter 2000).
+  Not yet run: A2, post-eval A0-A2 (TTA), A3, A4. Resume: see README "Resume".
