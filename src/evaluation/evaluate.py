@@ -50,6 +50,9 @@ def main():
     ap.add_argument("--split", choices=["val", "test"], required=True)
     ap.add_argument("--fusion", default="none")
     ap.add_argument("--flip", action="store_true")
+    ap.add_argument("--scales", type=float, nargs="*", default=[1.0], help="TTA ratios, official: 0.5 0.75 1.0 1.25 1.5 1.75")
+    ap.add_argument("--fusions", nargs="*", default=None, help="evaluate several fusion rules in one pass (summary only)")
+    ap.add_argument("--mem_fraction", type=float, default=None, help="cap this process's GPU memory (when sharing the GPU)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--i_confirm_final_test", action="store_true")
     ap.add_argument("--no_boundary", action="store_true")
@@ -59,6 +62,8 @@ def main():
     if a.split == "test" and not a.i_confirm_final_test:
         raise SystemExit("test split is locked; pass --i_confirm_final_test for the final evaluation only")
 
+    if a.mem_fraction:
+        torch.cuda.set_per_process_memory_fraction(a.mem_fraction)
     ck = torch.load(a.ckpt, map_location="cpu", weights_only=False)
     cfg = ck["config"]
     cfg["model"]["pretrained"] = False
@@ -72,20 +77,26 @@ def main():
     dl = DataLoader(PlantSegEval(man, tuple(cfg["data"]["scale"]), a.corruption, a.severity), 1, num_workers=6, pin_memory=True)
 
     run = os.path.basename(os.path.dirname(a.ckpt))
-    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt)[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}{f'__{a.corruption}{a.severity}' if a.corruption else ''}")
+    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt)[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}{'_ms' if len(a.scales) > 1 else ''}{f'__{a.corruption}{a.severity}' if a.corruption else ''}")
     os.makedirs(out, exist_ok=True)
     cm = ConfusionMatrix(NUM_CLASSES, device="cuda")
     cm_dedup = ConfusionMatrix(NUM_CLASSES, device="cuda")
     bacc = BoundaryAccumulator(NUM_CLASSES)
     per_img, comps = [], []
+    extra_cms = {}
     torch.cuda.reset_peak_memory_stats()
     lat = []
     for x, y, stem in dl:
         stem = stem[0]
         x, y = x.cuda(non_blocking=True), y.cuda(non_blocking=True)[0]
         torch.cuda.synchronize(); t0 = time.time()
-        probs, cls = predict_lowres(model, x, flip=a.flip)
-        pred = predict_labels(probs, cls, y.shape, (a.fusion,))[a.fusion]
+        probs, cls = predict_lowres(model, x, flip=a.flip, scales=tuple(a.scales))
+        extra = [f for f in (a.fusions or []) if f != a.fusion]
+        preds = predict_labels(probs, cls, y.shape, (a.fusion, *extra))
+        pred = preds[a.fusion]
+        for f in extra:
+            if f in preds:
+                extra_cms.setdefault(f, ConfusionMatrix(NUM_CLASSES, device="cuda")).update(preds[f], y)
         torch.cuda.synchronize(); lat.append(time.time() - t0)
         cm.update(pred, y)
         if stem not in dedup:
@@ -106,7 +117,7 @@ def main():
         comps += [(stem, *c) for c in component_stats(p, g)]
 
     r = cm.compute()
-    res = dict(ckpt=a.ckpt, split=a.split, fusion=a.fusion, flip=a.flip, corruption=a.corruption, severity=a.severity, n_images=len(man), train_iter=ck.get("iter"),
+    res = dict(ckpt=a.ckpt, split=a.split, fusion=a.fusion, flip=a.flip, scales=a.scales, corruption=a.corruption, severity=a.severity, n_images=len(man), train_iter=ck.get("iter"),
                mIoU=r["mIoU"], mAcc=r["mAcc"], mDice=r["mDice"], aAcc=r["aAcc"], **binary_lesion_iou(cm.mat.cpu().numpy()),
                latency_ms_mean=1000 * float(np.mean(lat[5:])), peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30,
                n_params_M=sum(q.numel() for q in model.parameters()) / 1e6)
@@ -114,6 +125,7 @@ def main():
         b = bacc.compute(); res.update(mBF1=b["mBF1"], mBoundaryIoU=b["mBoundaryIoU"])
     if a.split == "test":
         rd = cm_dedup.compute(); res.update(dedup_n_images=len(man) - len(dedup), dedup_mIoU=rd["mIoU"], dedup_mAcc=rd["mAcc"])
+    res["fusion_summary"] = {f: dict(mIoU=(rr := c.compute())["mIoU"], mAcc=rr["mAcc"]) for f, c in extra_cms.items()}
     pi = pd.DataFrame(per_img)
     res["image_disease_acc_majority"] = float((pi.gt_class == pi.pred_major_class).mean())
     if pi.img_cls_pred.notna().all():

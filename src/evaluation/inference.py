@@ -19,24 +19,34 @@ FUSIONS = ("none", "single", "cls", "cls+pix")
 
 
 @torch.no_grad()
-def predict_lowres(model, x, flip=False, pad_to=32, amp_dtype=torch.bfloat16):
-    """x: (1,3,h,w) normalised. Returns softmax probs at the network input resolution (1,C,h,w) and cls probs or None."""
+def predict_lowres(model, x, flip=False, pad_to=32, amp_dtype=torch.bfloat16, scales=(1.0,)):
+    """x: (1,3,h,w) normalised at the base eval scale. Returns softmax probs at (h,w) and cls probs or None.
+
+    Multi-scale TTA (as the official PlantSeg tta_pipeline: ratios x horizontal flip): the base-scale image is resized
+    by each ratio, predicted, softmax probabilities are resized back to (h,w) and averaged over all views.
+    """
     h, w = x.shape[2:]
-    ph, pw = (-h) % pad_to, (-w) % pad_to
-    xp = F.pad(x, (0, pw, 0, ph))
     seg_sum, cls_sum, n = 0, None, 0
-    views = [xp] + ([xp.flip(3)] if flip else [])
-    for k, v in enumerate(views):
-        with torch.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
-            o = model(v)
-        s = o["seg"].float()
-        if k == 1:
-            s = s.flip(3)
-        seg_sum = seg_sum + s[:, :, :h, :w].softmax(1)
-        if "cls" in o:
-            c = o["cls"].float().softmax(1)
-            cls_sum = c if cls_sum is None else cls_sum + c
-        n += 1
+    for r in scales:
+        xs = x if r == 1.0 else F.interpolate(x, (max(32, int(h * r + 0.5)), max(32, int(w * r + 0.5))),
+                                               mode="bilinear", align_corners=False)
+        hs, ws = xs.shape[2:]
+        xp = F.pad(xs, (0, (-ws) % pad_to, 0, (-hs) % pad_to))
+        views = [xp] + ([xp.flip(3)] if flip else [])
+        for k, v in enumerate(views):
+            with torch.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
+                o = model(v)
+            s = o["seg"].float()
+            if k == 1:
+                s = s.flip(3)
+            p = s[:, :, :hs, :ws].softmax(1)
+            if (hs, ws) != (h, w):
+                p = F.interpolate(p, (h, w), mode="bilinear", align_corners=False)
+            seg_sum = seg_sum + p
+            if "cls" in o:
+                c = o["cls"].float().softmax(1)
+                cls_sum = c if cls_sum is None else cls_sum + c
+            n += 1
     return seg_sum / n, (cls_sum / n if cls_sum is not None else None)
 
 

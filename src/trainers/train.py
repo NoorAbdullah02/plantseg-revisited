@@ -32,7 +32,7 @@ DEFAULTS = dict(
               rcs_temp=0.0, num_workers=8, pixel_weights=None),
     optim=dict(lr=1e-4, wd=0.05, backbone_lr_mult=1.0, layer_decay=0.9, betas=[0.9, 0.999], clip_grad=None),
     sched=dict(iters=40000, warmup=1500, power=1.0, min_lr=0.0),
-    train=dict(batch=8, accum=1, amp="bf16", channels_last=True, val_interval=2000, log_interval=50,
+    train=dict(batch=8, accum=1, amp="bf16", channels_last=True, val_interval=2000, log_interval=50, ema=None,
                val_fusion=["none", "single"], max_val_images=None),
     loss=dict(aux_w=0.4, dice_w=0.0, cls_w=0.0, logit_adjust_tau=0.0, class_weight="none"),
 )
@@ -180,10 +180,18 @@ def main():
     amp = {"bf16": torch.bfloat16, "fp16": torch.float16, "none": None}[t["amp"]]
     scaler = torch.amp.GradScaler(enabled=t["amp"] == "fp16")
 
+    ema_model = None
+    if t["ema"]:
+        # EMA of weights (fp32 copy); validated and saved instead of the raw weights; raw weights kept for resume
+        ema_model = copy.deepcopy(model).eval()
+        for p_ in ema_model.parameters():
+            p_.requires_grad_(False)
     it, best, history = 0, {}, []
     if a.resume and os.path.exists(last_ck):
         ck = torch.load(last_ck, map_location="cpu", weights_only=False)
         model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"]); scaler.load_state_dict(ck["scaler"])
+        if ema_model is not None:
+            ema_model.load_state_dict(ck["ema"])
         it, best, history = ck["iter"], ck["best"], ck["history"]
         random.setstate(ck["rng"]["py"]); np.random.set_state(ck["rng"]["np"]); torch.set_rng_state(ck["rng"]["torch"])
         torch.cuda.set_rng_state(ck["rng"]["cuda"])
@@ -229,6 +237,13 @@ def main():
             torch.nn.utils.clip_grad_norm_(model.parameters(), o["clip_grad"])
         scaler.step(opt); scaler.update()
         it += 1
+        if ema_model is not None:
+            with torch.no_grad():
+                d = min(t["ema"], (1 + it) / (10 + it))
+                for pe, pm in zip(ema_model.parameters(), model.parameters()):
+                    pe.mul_(d).add_(pm.detach(), alpha=1 - d)
+                for be, bm in zip(ema_model.buffers(), model.buffers()):
+                    be.copy_(bm)
         if it % t["log_interval"] == 0 or a.smoke:
             n = 1 if a.smoke else t["log_interval"]
             rec = dict(iter=it, loss=tl / n, **{k: v / n for k, v in parts_acc.items()}, lr=opt.param_groups[0]["lr"],
@@ -237,7 +252,10 @@ def main():
             tl, parts_acc, t0 = 0.0, {}, time.time()
         if it % vint == 0 or it == total:
             te = time.time()
-            cms = evaluate(model, va_dl, t["val_fusion"], amp, t["max_val_images"])
+            eval_model = ema_model if ema_model is not None else model
+            cms = evaluate(eval_model, va_dl, t["val_fusion"], amp, t["max_val_images"])
+            if ema_model is not None:
+                ema_model.eval()
             rec = dict(iter=it, split="val", eval_sec=time.time() - te)
             for f, cm in cms.items():
                 r = cm.compute()
@@ -245,7 +263,8 @@ def main():
                 np.save(os.path.join(out, f"val_cm_{f}_it{it}.npy"), cm.mat.cpu().numpy())
             history.append(rec)
             print(json.dumps(rec)); logf.write(json.dumps(rec) + "\n"); logf.flush()
-            state = dict(model=model.state_dict(), opt=opt.state_dict(), scaler=scaler.state_dict(), iter=it,
+            state = dict(model=model.state_dict(), ema=ema_model.state_dict() if ema_model is not None else None,
+                         opt=opt.state_dict(), scaler=scaler.state_dict(), iter=it,
                          best=best, history=history, config=cfg,
                          rng=dict(py=random.getstate(), np=np.random.get_state(), torch=torch.get_rng_state(),
                                   cuda=torch.cuda.get_rng_state()))
@@ -257,7 +276,8 @@ def main():
                     key = f"{f}_{met}"
                     if rec[f][met] > best.get(key, {"v": -1})["v"]:
                         best[key] = {"v": rec[f][met], "iter": it}
-                        torch.save({"model": model.state_dict(), "iter": it, "config": cfg, "val": rec},
+                        torch.save({"model": eval_model.state_dict(), "iter": it, "config": cfg, "val": rec,
+                                    "weights": "ema" if ema_model is not None else "raw"},
                                    os.path.join(ck_dir, f"best_{key}.pth"))
             state["best"] = best
             torch.save(state, last_ck + ".tmp"); os.replace(last_ck + ".tmp", last_ck)

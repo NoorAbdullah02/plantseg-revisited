@@ -17,3 +17,9 @@
 - H3/H4 implemented as per-pixel loss weights (src/datasets/plantseg.py::pixel_weight_map; tested).
   Hyper-parameters fixed a priori (no tuning yet): A3 size_w=1.0, size_ref=1% crop area, cap 4; A4 bnd_w=1.0, 3 px band.
   Queued after A2 via scripts/chain_after.sh.
+- 2026-10-09 08:43 A0 finished (val, 40k): final none 42.75/56.62, single 44.32/57.37; best-val single mIoU 44.32 (40k),
+  best-val single mAcc 58.57 (24k). Below the published test numbers (46.24/59.97; not directly comparable: val vs test,
+  published checkpoint selected on test). Plateau after ~22k iters; val fluctuates ±1 pt.
+- Added: multi-scale + flip TTA in the evaluator (official PlantSeg tta ratios), optional EMA of weights (off in A0-A4).
+- Val TTA evaluation could not run beside A1 (OOM at a 3.1 GB cap); scheduled into the GPU gap after A2
+  (scripts/chain_eval_then_train.sh): post-eval A0-A2 -> train A3, A4 -> post-eval A3, A4.
