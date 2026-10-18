@@ -46,7 +46,10 @@ def component_stats(pred, gt):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ckpt", required=True)
+    ap.add_argument("--ckpt", required=True, nargs="+", help="one checkpoint, or several for a probability-averaging ensemble")
+    ap.add_argument("--ext_cls", nargs="*", default=None,
+                    help="CSV(s) of image-level disease probabilities (index=stem, 115 cols) from src.trainers.train_cls; "
+                         "averaged and used as the image-level distribution for the cls / cls+pix fusions")
     ap.add_argument("--split", choices=["val", "test"], required=True)
     ap.add_argument("--fusion", default="none")
     ap.add_argument("--flip", action="store_true")
@@ -57,6 +60,7 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--i_confirm_final_test", action="store_true")
     ap.add_argument("--no_boundary", action="store_true")
+    ap.add_argument("--limit", type=int, default=None, help="smoke test only: first N images")
     ap.add_argument("--corruption", default=None)
     ap.add_argument("--severity", type=int, default=0)
     a = ap.parse_args()
@@ -65,20 +69,29 @@ def main():
 
     if a.mem_fraction:
         torch.cuda.set_per_process_memory_fraction(a.mem_fraction)
-    ck = torch.load(a.ckpt, map_location="cpu", weights_only=False)
-    cfg = ck["config"]
-    cfg["model"]["pretrained"] = False
-    model = build_model(cfg).cuda().to(memory_format=torch.channels_last)
-    model.load_state_dict(ck["model"])
-    model.eval()
+    models = []
+    for path in a.ckpt:
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+        cfg = ck["config"]
+        cfg["model"]["pretrained"] = False
+        m_ = build_model(cfg).cuda().to(memory_format=torch.channels_last)
+        m_.load_state_dict(ck["model"])
+        models.append(m_.eval())
+    model = models[0]
+    ext = None
+    if a.ext_cls:
+        ext = sum(pd.read_csv(f, index_col=0) for f in a.ext_cls) / len(a.ext_cls)
     man = build_manifest(cfg["data_root"], a.split)
+    if a.limit:
+        man = man.head(a.limit)
     dedup = set()
     if a.split == "test":
         dedup = set(pd.read_csv("results/audit/test_images_with_trainval_duplicates.csv").stem)
     dl = DataLoader(PlantSegEval(man, (4 * a.short_side, a.short_side) if a.short_side else tuple(cfg["data"]["scale"]), a.corruption, a.severity), 1, num_workers=6, pin_memory=True)
 
-    run = os.path.basename(os.path.dirname(a.ckpt))
-    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt)[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}{'_ms' if len(a.scales) > 1 else ''}{f'_s{a.short_side}' if a.short_side else ''}{f'__{a.corruption}{a.severity}' if a.corruption else ''}")
+    run = os.path.basename(os.path.dirname(a.ckpt[0])) + (f"+ens{len(a.ckpt)}" if len(a.ckpt) > 1 else "")
+    run += f"+extcls{len(a.ext_cls)}" if a.ext_cls else ""
+    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt[0])[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}{'_ms' if len(a.scales) > 1 else ''}{f'_s{a.short_side}' if a.short_side else ''}{f'__{a.corruption}{a.severity}' if a.corruption else ''}")
     os.makedirs(out, exist_ok=True)
     cm = ConfusionMatrix(NUM_CLASSES, device="cuda")
     cm_dedup = ConfusionMatrix(NUM_CLASSES, device="cuda")
@@ -91,7 +104,15 @@ def main():
         stem = stem[0]
         x, y = x.cuda(non_blocking=True), y.cuda(non_blocking=True)[0]
         torch.cuda.synchronize(); t0 = time.time()
-        probs, cls = predict_lowres(model, x, flip=a.flip, scales=tuple(a.scales))
+        probs, cls, ncls = 0, 0, 0
+        for m_ in models:
+            p_, c_ = predict_lowres(m_, x, flip=a.flip, scales=tuple(a.scales))
+            probs = probs + p_ / len(models)
+            if c_ is not None:
+                cls, ncls = cls + c_, ncls + 1
+        cls = cls / ncls if ncls else None
+        if ext is not None:
+            cls = torch.tensor(ext.loc[stem].values, dtype=torch.float32, device=x.device)[None]
         extra = [f for f in (a.fusions or []) if f != a.fusion]
         preds = predict_labels(probs, cls, y.shape, (a.fusion, *extra))
         pred = preds[a.fusion]
@@ -118,10 +139,10 @@ def main():
         comps += [(stem, *c) for c in component_stats(p, g)]
 
     r = cm.compute()
-    res = dict(ckpt=a.ckpt, split=a.split, fusion=a.fusion, flip=a.flip, scales=a.scales, short_side=a.short_side, corruption=a.corruption, severity=a.severity, n_images=len(man), train_iter=ck.get("iter"),
+    res = dict(ckpt=a.ckpt[0], split=a.split, fusion=a.fusion, flip=a.flip, scales=a.scales, short_side=a.short_side, corruption=a.corruption, severity=a.severity, n_images=len(man), train_iter=ck.get("iter"),
                mIoU=r["mIoU"], mAcc=r["mAcc"], mDice=r["mDice"], aAcc=r["aAcc"], **binary_lesion_iou(cm.mat.cpu().numpy()),
                latency_ms_mean=1000 * float(np.mean(lat[5:])), peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30,
-               n_params_M=sum(q.numel() for q in model.parameters()) / 1e6)
+               n_params_M=sum(q.numel() for m_ in models for q in m_.parameters()) / 1e6, ckpts=a.ckpt, ext_cls=a.ext_cls)
     if not a.no_boundary:
         b = bacc.compute(); res.update(mBF1=b["mBF1"], mBoundaryIoU=b["mBoundaryIoU"])
     if a.split == "test":
@@ -158,7 +179,7 @@ def main():
     if a.split == "test":
         with open("results/test_eval_log.jsonl", "a") as f:
             f.write(json.dumps(dict(time=time.strftime("%Y-%m-%d %H:%M:%S"), **{k: res[k] for k in
-                                    ("ckpt", "fusion", "flip", "mIoU", "mAcc")})) + "\n")
+                                    ("ckpts", "ext_cls", "fusion", "flip", "scales", "mIoU", "mAcc")})) + "\n")
     print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in res.items()}, indent=1))
 
 

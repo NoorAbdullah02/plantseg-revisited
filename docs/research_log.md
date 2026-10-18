@@ -32,3 +32,7 @@
   expected to finish ~2026-10-20 early morning. Next (needs a session): pre-declared val-only rule for the final
   combination; Phase 3 additions: dedicated image-level disease classifier fused with segmentation, model ensemble
   (reported separately with cost); then multi-seed, single final test, robustness/explainability, cross-dataset.
+- 2026-10-18 ~15:00 Phase 3 queued (scripts/chain_phase3.sh, VAL only): image-level classifiers C0 (ConvNeXt-B 384) and
+  C1 (ConvNeXt-L 384) -> per-model seg+classifier fusion -> probability-averaging ensemble of A0-A4 (+classifier, +TTA).
+  **Pre-declared final selection rule:** among all val-evaluated configurations, pick max (mIoU+mAcc)/2 on VAL; report the
+  best single model and the best ensemble separately (with params/latency). Only the selected configuration(s) go to test, once.
