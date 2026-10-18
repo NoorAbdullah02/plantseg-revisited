@@ -29,3 +29,9 @@ def test_cls_fusion_uses_image_head():
     probs = torch.zeros(1, 4, 2, 2); probs[0, 1] = 1.0
     cls = torch.tensor([[0.1, 0.1, 0.8]])  # disease index 2 -> class 3
     assert set(predict_labels(probs, cls, (2, 2), ("cls",))["cls"].unique().tolist()) == {3}
+
+
+def test_cls_modes_skipped_without_head_even_without_lesion():
+    probs = torch.zeros(1, 4, 2, 2); probs[0, 0] = 1.0  # no lesion predicted
+    out = predict_labels(probs, None, (2, 2), ("none", "single", "cls", "cls+pix"))
+    assert set(out) == {"none", "single"}

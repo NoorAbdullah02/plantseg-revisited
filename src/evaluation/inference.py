@@ -82,6 +82,8 @@ def predict_labels(probs, cls_probs, out_hw, modes=("none",), max_elems=2 ** 27)
     lesion = pred != 0
     out = {}
     for m in modes:
+        if m.startswith("cls") and cls_probs is None:
+            continue  # model has no image-level head: mode not applicable (never partially counted)
         if m == "none" or not lesion.any():
             out[m] = pred
             continue
