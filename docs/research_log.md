@@ -28,3 +28,7 @@
 - 2026-10-18 Restarted on user request. Priority order: A0 val inference sweep (flip, official multi-scale TTA,
   eval short side 640/768 — all chosen on val only) -> A2 (logit adjustment; mAcc gap is the larger one) -> A1 (resume).
 - Bug fixed: cls/cls+pix fusion summary was partially counted for models without an image head (only images with no predicted lesion); affected only those meaningless summary entries, not none/single.
+- 2026-10-18 ~14:40 Running unattended: chain_best (A0 sweep -> A2 -> A1 -> sweeps), then chain_phase2 (A3, A4 -> sweeps),
+  expected to finish ~2026-10-20 early morning. Next (needs a session): pre-declared val-only rule for the final
+  combination; Phase 3 additions: dedicated image-level disease classifier fused with segmentation, model ensemble
+  (reported separately with cost); then multi-seed, single final test, robustness/explainability, cross-dataset.
