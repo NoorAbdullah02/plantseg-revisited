@@ -52,6 +52,7 @@ def main():
     ap.add_argument("--flip", action="store_true")
     ap.add_argument("--scales", type=float, nargs="*", default=[1.0], help="TTA ratios, official: 0.5 0.75 1.0 1.25 1.5 1.75")
     ap.add_argument("--fusions", nargs="*", default=None, help="evaluate several fusion rules in one pass (summary only)")
+    ap.add_argument("--short_side", type=int, default=None, help="override eval short side (default: training config, 512)")
     ap.add_argument("--mem_fraction", type=float, default=None, help="cap this process's GPU memory (when sharing the GPU)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--i_confirm_final_test", action="store_true")
@@ -74,10 +75,10 @@ def main():
     dedup = set()
     if a.split == "test":
         dedup = set(pd.read_csv("results/audit/test_images_with_trainval_duplicates.csv").stem)
-    dl = DataLoader(PlantSegEval(man, tuple(cfg["data"]["scale"]), a.corruption, a.severity), 1, num_workers=6, pin_memory=True)
+    dl = DataLoader(PlantSegEval(man, (4 * a.short_side, a.short_side) if a.short_side else tuple(cfg["data"]["scale"]), a.corruption, a.severity), 1, num_workers=6, pin_memory=True)
 
     run = os.path.basename(os.path.dirname(a.ckpt))
-    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt)[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}{'_ms' if len(a.scales) > 1 else ''}{f'__{a.corruption}{a.severity}' if a.corruption else ''}")
+    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt)[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}{'_ms' if len(a.scales) > 1 else ''}{f'_s{a.short_side}' if a.short_side else ''}{f'__{a.corruption}{a.severity}' if a.corruption else ''}")
     os.makedirs(out, exist_ok=True)
     cm = ConfusionMatrix(NUM_CLASSES, device="cuda")
     cm_dedup = ConfusionMatrix(NUM_CLASSES, device="cuda")
@@ -117,7 +118,7 @@ def main():
         comps += [(stem, *c) for c in component_stats(p, g)]
 
     r = cm.compute()
-    res = dict(ckpt=a.ckpt, split=a.split, fusion=a.fusion, flip=a.flip, scales=a.scales, corruption=a.corruption, severity=a.severity, n_images=len(man), train_iter=ck.get("iter"),
+    res = dict(ckpt=a.ckpt, split=a.split, fusion=a.fusion, flip=a.flip, scales=a.scales, short_side=a.short_side, corruption=a.corruption, severity=a.severity, n_images=len(man), train_iter=ck.get("iter"),
                mIoU=r["mIoU"], mAcc=r["mAcc"], mDice=r["mDice"], aAcc=r["aAcc"], **binary_lesion_iou(cm.mat.cpu().numpy()),
                latency_ms_mean=1000 * float(np.mean(lat[5:])), peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30,
                n_params_M=sum(q.numel() for q in model.parameters()) / 1e6)

@@ -25,3 +25,5 @@
   (scripts/chain_eval_then_train.sh): post-eval A0-A2 -> train A3, A4 -> post-eval A3, A4.
 - 2026-10-09 09:27 All runs stopped at the user's request. A1 stopped at ~iter 3100; resumable from last.pth (iter 2000).
   Not yet run: A2, post-eval A0-A2 (TTA), A3, A4. Resume: see README "Resume".
+- 2026-10-18 Restarted on user request. Priority order: A0 val inference sweep (flip, official multi-scale TTA,
+  eval short side 640/768 — all chosen on val only) -> A2 (logit adjustment; mAcc gap is the larger one) -> A1 (resume).
