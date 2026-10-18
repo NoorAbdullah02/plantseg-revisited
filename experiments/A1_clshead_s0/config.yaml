@@ -47,6 +47,7 @@ train:
   amp: bf16
   batch: 4
   channels_last: true
+  ema: null
   log_interval: 50
   max_val_images: null
   val_fusion:

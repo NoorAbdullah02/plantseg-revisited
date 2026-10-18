@@ -36,3 +36,8 @@
   C1 (ConvNeXt-L 384) -> per-model seg+classifier fusion -> probability-averaging ensemble of A0-A4 (+classifier, +TTA).
   **Pre-declared final selection rule:** among all val-evaluated configurations, pick max (mIoU+mAcc)/2 on VAL; report the
   best single model and the best ensemble separately (with params/latency). Only the selected configuration(s) go to test, once.
+- 2026-10-18 15:02-15:17 A2 crashed at iter ~1150: "CUDA error: the launch timed out and was terminated" (display
+  watchdog; the GPU also drives the desktop). Not an OOM. Added scripts/run_queue_retry.sh (resume up to 3x) and
+  scripts/chain_master.sh (replaces chain_phase2/3): after chain_best -> A1/A2/A3/A4 with retry -> sweeps -> phase 3.
+- A0 val sweep (single fusion): 40k ckpt ms+flip TTA 46.25/58.54; 24k ckpt ms+flip 45.00/59.43; single-scale 44.32/57.37.
+  Eval at short side 768 hurts (42.79/56.79); 640 small gain (44.77/57.78, flip).
