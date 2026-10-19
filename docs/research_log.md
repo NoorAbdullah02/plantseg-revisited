@@ -41,3 +41,8 @@
   scripts/chain_master.sh (replaces chain_phase2/3): after chain_best -> A1/A2/A3/A4 with retry -> sweeps -> phase 3.
 - A0 val sweep (single fusion): 40k ckpt ms+flip TTA 46.25/58.54; 24k ckpt ms+flip 45.00/59.43; single-scale 44.32/57.37.
   Eval at short side 768 hurts (42.79/56.79); 640 small gain (44.77/57.78, flip).
+- 2026-10-19 A1 (image-level head) val: 40k single 45.17/59.09; with official ms+flip TTA: 26k ckpt 47.03/62.34,
+  40k ckpt 47.36/60.52 -> first configuration above both published numbers ON VAL (single seed; test not run).
+- A2 (logit adjustment tau=1) val ~34k: mIoU ~25, mAcc ~75 (over-predicts rare/lesion classes). Added post-hoc prior
+  correction (--prior_t, chosen on val) to re-calibrate; sweep t in {0.25,0.5,0.75,1} queued in chain_master2.sh.
+- A2 crashed again (display-watchdog CUDA timeout) at 04:13; retry queue resumed it automatically.

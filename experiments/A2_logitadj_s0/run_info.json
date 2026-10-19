@@ -77,9 +77,9 @@
     "gpu_mem_gb": 11.5,
     "driver": "595.91.07",
     "host": "ICEZone",
-    "git": "86d5a1907224e6e46c14565aa99388c697c277b0"
+    "git": "4901251d9b02e0151117cb69fb4a11a8de23bc70"
   },
   "name": "A2_logitadj_s0",
   "n_params": 234962856,
-  "start": "2026-10-18 15:02:13"
+  "start": "2026-10-19 00:36:52"
 }

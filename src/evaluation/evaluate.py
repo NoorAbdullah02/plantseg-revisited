@@ -60,6 +60,9 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--i_confirm_final_test", action="store_true")
     ap.add_argument("--no_boundary", action="store_true")
+    ap.add_argument("--prior_t", type=float, default=0.0,
+                    help="post-hoc prior correction p(c) <- p(c)*prior_c^t (train-pixel prior); t chosen on VAL only. "
+                         "Re-calibrates logit-adjusted models (A2) between balanced (t=0) and frequency-aware (t=1)")
     ap.add_argument("--limit", type=int, default=None, help="smoke test only: first N images")
     ap.add_argument("--corruption", default=None)
     ap.add_argument("--severity", type=int, default=0)
@@ -78,6 +81,10 @@ def main():
         m_.load_state_dict(ck["model"])
         models.append(m_.eval())
     model = models[0]
+    prior_pow = None
+    if a.prior_t:
+        from src.losses.losses import train_class_prior
+        prior_pow = (train_class_prior().clamp_min(1e-12) ** a.prior_t).cuda()
     ext = None
     if a.ext_cls:
         ext = sum(pd.read_csv(f, index_col=0) for f in a.ext_cls) / len(a.ext_cls)
@@ -91,7 +98,7 @@ def main():
 
     run = os.path.basename(os.path.dirname(a.ckpt[0])) + (f"+ens{len(a.ckpt)}" if len(a.ckpt) > 1 else "")
     run += f"+extcls{len(a.ext_cls)}" if a.ext_cls else ""
-    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt[0])[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}{'_ms' if len(a.scales) > 1 else ''}{f'_s{a.short_side}' if a.short_side else ''}{f'__{a.corruption}{a.severity}' if a.corruption else ''}")
+    out = a.out or os.path.join("results", "eval", f"{run}__{os.path.basename(a.ckpt[0])[:-4]}__{a.split}__{a.fusion}{'_flip' if a.flip else ''}{'_ms' if len(a.scales) > 1 else ''}{f'_s{a.short_side}' if a.short_side else ''}{f'_pt{a.prior_t:g}' if a.prior_t else ''}{f'__{a.corruption}{a.severity}' if a.corruption else ''}")
     os.makedirs(out, exist_ok=True)
     cm = ConfusionMatrix(NUM_CLASSES, device="cuda")
     cm_dedup = ConfusionMatrix(NUM_CLASSES, device="cuda")
@@ -111,6 +118,9 @@ def main():
             if c_ is not None:
                 cls, ncls = cls + c_, ncls + 1
         cls = cls / ncls if ncls else None
+        if a.prior_t:
+            probs = probs * prior_pow.view(1, -1, 1, 1)
+            probs = probs / probs.sum(1, keepdim=True)
         if ext is not None:
             cls = torch.tensor(ext.loc[stem].values, dtype=torch.float32, device=x.device)[None]
         extra = [f for f in (a.fusions or []) if f != a.fusion]
@@ -139,7 +149,7 @@ def main():
         comps += [(stem, *c) for c in component_stats(p, g)]
 
     r = cm.compute()
-    res = dict(ckpt=a.ckpt[0], split=a.split, fusion=a.fusion, flip=a.flip, scales=a.scales, short_side=a.short_side, corruption=a.corruption, severity=a.severity, n_images=len(man), train_iter=ck.get("iter"),
+    res = dict(ckpt=a.ckpt[0], split=a.split, fusion=a.fusion, flip=a.flip, scales=a.scales, short_side=a.short_side, prior_t=a.prior_t, corruption=a.corruption, severity=a.severity, n_images=len(man), train_iter=ck.get("iter"),
                mIoU=r["mIoU"], mAcc=r["mAcc"], mDice=r["mDice"], aAcc=r["aAcc"], **binary_lesion_iou(cm.mat.cpu().numpy()),
                latency_ms_mean=1000 * float(np.mean(lat[5:])), peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30,
                n_params_M=sum(q.numel() for m_ in models for q in m_.parameters()) / 1e6, ckpts=a.ckpt, ext_cls=a.ext_cls)
