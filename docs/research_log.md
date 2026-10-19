@@ -47,3 +47,8 @@
   correction (--prior_t, chosen on val) to re-calibrate; sweep t in {0.25,0.5,0.75,1} queued in chain_master2.sh.
 - A2 crashed again (display-watchdog CUDA timeout) at 04:13; retry queue resumed it automatically.
 - 2026-10-19 10:06 A2 finished (val, raw probs): 40k single 27.03/74.50; best single mIoU 27.59 (36k), best single mAcc 75.04 (30k). Prior-correction sweep pending (after A4). A3 started.
+- 2026-10-19 ~20:30 User offline overnight (no internet). Pre-declared, result-independent plan queued in
+  scripts/chain_master3.sh: A5 = proposed model (A1 image head + A3 size weights; both improved val individually; A4 result
+  not yet known — boundary term will be added as A6 only if A4 helps on val) -> A2 prior sweep -> TTA sweeps A2-A5 ->
+  phase 3 (classifiers, ensembles; A2 excluded from ensembles because its raw probabilities are mis-calibrated) ->
+  multi-seed (seeds 1, 2) for baseline A0 and proposed A5 -> sweeps -> val ranking table. Classifier weights pre-cached.

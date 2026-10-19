@@ -11,7 +11,7 @@ echo "=== $(date) phase3 start"
 EXT=""; for c in C0_cnb384 C1_cnl384; do [ -f experiments/$c/val_probs.csv ] && EXT="$EXT experiments/$c/val_probs.csv"; done
 F="--split val --fusion cls+pix --fusions none single cls cls+pix --no_boundary --flip"
 CKS=""
-for r in A0_baseline_s0 A1_clshead_s0 A2_logitadj_s0 A3_sizeweight_s0 A4_boundaryweight_s0; do
+for r in A0_baseline_s0 A1_clshead_s0 A3_sizeweight_s0 A4_boundaryweight_s0 A5_clshead_sizeweight_s0; do
   CK=checkpoints/$r/best_single_mIoU.pth; [ -f $CK ] || continue
   CKS="$CKS $CK"
   [ -n "$EXT" ] && { $PY -m src.evaluation.evaluate --ckpt $CK --ext_cls $EXT $F > logs/p3_${r}_extcls.log 2>&1 || echo "FAILED p3 $r"; }
