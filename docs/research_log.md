@@ -52,3 +52,10 @@
   not yet known — boundary term will be added as A6 only if A4 helps on val) -> A2 prior sweep -> TTA sweeps A2-A5 ->
   phase 3 (classifiers, ensembles; A2 excluded from ensembles because its raw probabilities are mis-calibrated) ->
   multi-seed (seeds 1, 2) for baseline A0 and proposed A5 -> sweeps -> val ranking table. Classifier weights pre-cached.
+- 2026-10-20 16:15 Val results (single fusion; single-scale / ms+flip TTA, best ckpt by rule):
+  A0 43.99/58.57 / 46.25/58.54; A1 44.59/60.31 / 47.03/62.34; A2 27.59/74.87 / 26.88/75.11; A3 43.99/60.56 / 46.39/59.80;
+  A4 44.04/57.68 / 46.27/58.87; A5 (A1+A3) 46.07/59.91 / 44.63/62.28.
+  A2 prior sweep t in {.25,.5,.75,1}: trade-off only (t=1 ~43.9/58.2); no t improves both -> negative result.
+  A4 boundary weighting: no gain -> negative result.
+- Pre-declared rule (max (mIoU+mAcc)/2 on val) selects A1 (ms+flip TTA, 26k ckpt) as the single model. Multi-seed
+  therefore switched from A0/A5 to A0/A1 (seed runs had not started). A5 stays a single-seed ablation.
