@@ -70,3 +70,4 @@
   Zero-shot binary evaluation queued after the final stage (scripts/chain_cross.sh). Coffee-rust (Roboflow) needs an
   account -> user to download if wanted; LesionSet license unverified + login -> not used.
 - 2026-10-20 17:22 Code smoke test of the test-split path with the test manifest REPLACED by 3 val images (monkeypatched; no test image loaded); its log line was removed from results/test_eval_log.jsonl (file did not exist before).
+- 2026-10-20 17:30 Pre-flight smoke tests passed (GPU, small subsets, no test images): test-split code path, robustness eval, Seg-Grad-CAM, cross-dataset eval, final summary. Added retries for all unattended evals; chain_final/chain_cross relaunched.
