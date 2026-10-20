@@ -1,0 +1,32 @@
+[
+  {
+    "model": "A0_baseline",
+    "backbone": "convnext_large.fb_in22k",
+    "params_M": 234.96,
+    "GFLOPs_512": 785.8
+  },
+  {
+    "model": "A1_clshead",
+    "backbone": "convnext_large.fb_in22k",
+    "params_M": 235.14,
+    "GFLOPs_512": 785.9
+  },
+  {
+    "model": "A3_sizeweight",
+    "backbone": "convnext_large.fb_in22k",
+    "params_M": 234.96,
+    "GFLOPs_512": 785.8
+  },
+  {
+    "model": "A5_clshead_sizeweight",
+    "backbone": "convnext_large.fb_in22k",
+    "params_M": 235.14,
+    "GFLOPs_512": 785.9
+  },
+  {
+    "model": "pilot_convnext_base_fb_in22k",
+    "backbone": "convnext_base.fb_in22k",
+    "params_M": 122.07,
+    "GFLOPs_512": 584.1
+  }
+]

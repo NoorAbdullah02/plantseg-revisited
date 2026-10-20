@@ -26,6 +26,10 @@ t.to_csv("results/tables/test_all_runs.csv", index=False)
 t["family"] = t.run.str.replace(r"(_s0|_seed\d)$", "", regex=True)
 agg = t.groupby(["family", "mode"]).agg(n_seeds=("mIoU", "size"), mIoU_mean=("mIoU", "mean"), mIoU_std=("mIoU", "std"),
                                         mAcc_mean=("mAcc", "mean"), mAcc_std=("mAcc", "std")).reset_index()
+from scipy import stats
+for m in ("mIoU", "mAcc"):
+    tq = agg.n_seeds.map(lambda n: stats.t.ppf(0.975, n - 1) if n > 1 else np.nan)
+    agg[f"{m}_ci95_halfwidth"] = tq * agg[f"{m}_std"] / np.sqrt(agg.n_seeds)
 agg["published_ConvNeXt-L"] = "46.24 / 59.97"
 agg.to_csv("results/tables/test_seed_summary.csv", index=False)
 pd.set_option("display.width", 250)

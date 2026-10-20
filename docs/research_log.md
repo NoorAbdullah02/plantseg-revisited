@@ -79,3 +79,7 @@
   (lost ~3 min). Killed it; all waiting chains now use anchored patterns (pgrep -f "^bash scripts/...").
   Seeds started 18:01. Added scripts/make_figures.py + chain_figs.sh (paper figures, per-host, per-source,
   top confusions, failure/success Grad-CAM galleries) as the last unattended step. All smoke-tested on val stand-ins.
+- 2026-10-20 Gap analysis vs the master prompt, fixed: novelty search (docs/novelty_search.md — no component is novel by itself;
+  claims limited to audit, leakage-free protocol, single-disease analysis, results), FLOPs (786 GFLOPs @512, 235M params;
+  published table lists ConvNeXt-L as 121M — noted), model-output unit tests (23 tests pass), Pareto list, boundary figure,
+  95% CI for seeds, architecture figure, auto-generated paper Tables I–IX with provenance (scripts/make_tables.py).

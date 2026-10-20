@@ -95,6 +95,32 @@ def load_test(test_dir):
 
 
 @block
+def pareto():
+    """Pareto-efficient VAL configurations (no other configuration is >= in both mIoU and mAcc and > in one)."""
+    d = pd.read_csv(f"{TAB}/val_ranking.csv")
+    v = d[["mIoU", "mAcc"]].values
+    eff = [not ((v[:, 0] >= a) & (v[:, 1] >= b) & ((v[:, 0] > a) | (v[:, 1] > b))).any() for a, b in v]
+    d[eff].sort_values("mIoU").to_csv(f"{TAB}/analysis_val_pareto.csv", index=False)
+    print("pareto points:", int(sum(eff)))
+
+
+@block
+def boundary(test_dir, main, base):
+    a = pd.read_csv(f"{test_dir}/{main}/per_class.csv"); b = pd.read_csv(f"{test_dir}/{base}/per_class.csv")
+    A = json.load(open(f"{test_dir}/{main}/metrics.json")); B = json.load(open(f"{test_dir}/{base}/metrics.json"))
+    fig, axs = plt.subplots(1, 2, figsize=(10, 3.4))
+    axs[0].bar([0, 1], [100 * B["mBF1"], 100 * A["mBF1"]], color=[C["A0"], C["A1"]], width=0.5)
+    axs[0].bar([2.5, 3.5], [100 * B["mBoundaryIoU"], 100 * A["mBoundaryIoU"]], color=[C["A0"], C["A1"]], width=0.5)
+    axs[0].set_xticks([0, 1, 2.5, 3.5]); axs[0].set_xticklabels(["BF1\nbaseline", "BF1\nproposed", "B-IoU\nbaseline", "B-IoU\nproposed"])
+    axs[0].set_ylabel("%"); axs[0].set_title("Boundary quality (test)", loc="left"); axs[0].grid(axis="x", visible=False)
+    ok = a.class_id > 0
+    axs[1].scatter(100 * a.IoU[ok], 100 * a.BF1[ok], s=10, color=C["A1"], alpha=0.7)
+    axs[1].set_xlabel("Class IoU (%)"); axs[1].set_ylabel("Class boundary F1 (%)")
+    axs[1].set_title("Region vs boundary accuracy per class (proposed)", loc="left")
+    save(fig, "fig_boundary")
+
+
+@block
 def ablation_bars(test_dir):
     T = load_test(test_dir)
     rows = [(n[:2], n.endswith("_tta"), 100 * r["mIoU"], 100 * r["mAcc"]) for n, r in T.items() if "_s0_" in n]
@@ -246,7 +272,8 @@ def main():
     ap.add_argument("--base", default="A0_baseline_s0_tta")
     a = ap.parse_args()
     os.makedirs(TAB, exist_ok=True)
-    training_curves(); tradeoff(); ablation_bars(a.test_dir)
+    training_curves(); tradeoff(); pareto(); ablation_bars(a.test_dir)
+    boundary(a.test_dir, a.main, a.base)
     per_class_and_host(a.test_dir, a.main, a.base); rare_and_size(a.test_dir, a.main, a.base)
     confusions(a.test_dir, a.main); source_shift(a.test_dir, a.main, a.base)
     robustness(); efficiency(a.test_dir); cross_dataset()
