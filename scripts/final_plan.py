@@ -1,0 +1,72 @@
+#!/usr/bin/env python
+"""Turn the VAL ranking into the locked final-test plan (pre-declared rule, written BEFORE any test evaluation).
+
+Rule: score = (val mIoU + val mAcc)/2. The best single-model inference configuration (checkpoint, fusion, flip,
+multi-scale, eval short side, external classifier) is selected for the proposed model (A1 family). The same rule picks
+each comparison run's checkpoint/config among ITS OWN val rows, restricted to the selected inference setting so the
+comparison is like-for-like. A no-TTA (single-scale, no flip) variant of every test run is also evaluated.
+Writes results/final/plan.json and results/final/test_commands.sh.
+"""
+import json
+import os
+
+import pandas as pd
+
+d = pd.read_csv("results/tables/val_ranking.csv")
+d = d[(d.prior_t == 0)]
+d["run"] = d.runs.str.split(":").str[0]
+single = d[d.n_models == 1].copy()
+best = single.sort_values("score", ascending=False).iloc[0]
+setting = dict(fusion=best.fusion, flip=bool(best.flip), ms=bool(best.ms),
+               short_side=None if pd.isna(best.short_side) else int(best.short_side), ext_cls=bool(best.ext_cls))
+proposed_family = best.run.split("_s")[0].replace("_seed1", "").replace("_seed2", "")
+
+
+def pick(run):
+    g = single[(single.run == run) & (single.flip == setting["flip"]) & (single.ms == setting["ms"])
+               & (single.ext_cls == setting["ext_cls"])]
+    g = g[g.short_side.isna()] if setting["short_side"] is None else g[g.short_side == setting["short_side"]]
+    g = g[g.fusion == setting["fusion"]] if setting["fusion"] in set(g.fusion) else g
+    if not len(g):
+        return None
+    r = g.sort_values("score", ascending=False).iloc[0]
+    return dict(run=run, ckpt=f"checkpoints/{run}/best_{r.runs.split(':')[1]}.pth", fusion=r.fusion,
+                val_mIoU=r.mIoU, val_mAcc=r.mAcc, val_score=r.score)
+
+
+runs = sorted(set(single.run))
+fam = lambda r: r.replace("_s0", "").replace("_seed1", "").replace("_seed2", "")
+targets = [r for r in runs if fam(r) in ("A1_clshead", "A0_baseline")]
+plan = dict(rule="max (val mIoU + val mAcc)/2", selected=best[["runs", "fusion", "flip", "ms", "short_side", "ext_cls",
+                                                                 "mIoU", "mAcc", "score"]].to_dict(),
+            setting=setting, test_runs=[p for p in (pick(r) for r in targets) if p],
+            ablation_runs=[p for p in (pick(r) for r in runs if fam(r) not in ("A1_clshead", "A0_baseline")) if p])
+ens = d[d.n_models > 1]
+if len(ens):
+    e = ens.sort_values("score", ascending=False).iloc[0]
+    plan["best_ensemble"] = e[["eval_dir", "runs", "fusion", "flip", "ms", "ext_cls", "mIoU", "mAcc", "score"]].to_dict()
+os.makedirs("results/final", exist_ok=True)
+json.dump(plan, open("results/final/plan.json", "w"), indent=2, default=str)
+
+PY = "/home/ice/miniforge3/envs/plantseg-q1/bin/python -m src.evaluation.evaluate --split test --i_confirm_final_test"
+MS = "--scales 0.5 0.75 1.0 1.25 1.5 1.75"
+tta = (" --flip" if setting["flip"] else "") + (f" {MS}" if setting["ms"] else "") + \
+      (f" --short_side {setting['short_side']}" if setting["short_side"] else "")
+lines = ["#!/usr/bin/env bash", "cd \"$(dirname \"$0\")/../..\"", "export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True"]
+if setting["ext_cls"]:
+    ext = []
+    for c in ("C0_cnb384", "C1_cnl384"):
+        if os.path.exists(f"experiments/{c}/val_probs.csv"):
+            a = json.load(open(f"experiments/{c}/args.json"))
+            lines.append(f"/home/ice/miniforge3/envs/plantseg-q1/bin/python -m src.trainers.train_cls --backbone {a['backbone']} "
+                         f"--res {a['res']} --name {c} --predict_test > logs/test_{c}.log 2>&1 || echo FAILED {c}")
+            ext.append(f"experiments/{c}/test_probs.csv")
+    tta += " --ext_cls " + " ".join(ext)
+for p in plan["test_runs"] + plan["ablation_runs"]:
+    is_main = p in plan["test_runs"]
+    nb = "" if is_main and fam(p["run"]) in ("A1_clshead", "A0_baseline") and p["run"].endswith("_s0") else " --no_boundary"
+    out = f"results/final/test/{p['run']}"
+    lines.append(f"{PY} --ckpt {p['ckpt']} --fusion {p['fusion']} --fusions none single{tta}{nb} --out {out}_tta > logs/test_{p['run']}_tta.log 2>&1 || echo FAILED {p['run']} tta")
+    lines.append(f"{PY} --ckpt {p['ckpt']} --fusion {p['fusion']} --fusions none single --no_boundary --out {out}_plain > logs/test_{p['run']}_plain.log 2>&1 || echo FAILED {p['run']} plain")
+open("results/final/test_commands.sh", "w").write("\n".join(lines) + "\n")
+print(json.dumps(plan, indent=1, default=str))

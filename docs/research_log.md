@@ -59,3 +59,8 @@
   A4 boundary weighting: no gain -> negative result.
 - Pre-declared rule (max (mIoU+mAcc)/2 on val) selects A1 (ms+flip TTA, 26k ckpt) as the single model. Multi-seed
   therefore switched from A0/A5 to A0/A1 (seed runs had not started). A5 stays a single-seed ablation.
+- 2026-10-20 ~16:40 User offline (no internet) until results. Locked final stage automated in scripts/chain_final.sh:
+  after multi-seed, scripts/final_plan.py fixes the test plan from the VAL ranking (rule unchanged) and commits it
+  BEFORE any test evaluation; then test evals (selected inference setting + plain), paired bootstrap A0 vs A1,
+  robustness (8 corruptions x severities 1/3/5, single-scale+flip), Seg-Grad-CAM figure, summary tables.
+  The script refuses to run twice (test touched once). Cross-dataset needs internet -> deferred.
