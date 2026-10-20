@@ -23,9 +23,18 @@ proposed_family = best.run.split("_s")[0].replace("_seed1", "").replace("_seed2"
 
 
 def pick(run):
-    g = single[(single.run == run) & (single.flip == setting["flip"]) & (single.ms == setting["ms"])
-               & (single.ext_cls == setting["ext_cls"])]
-    g = g[g.short_side.isna()] if setting["short_side"] is None else g[g.short_side == setting["short_side"]]
+    """Checkpoint/fusion for `run` chosen on ITS val rows; constraints relaxed step by step if a run lacks rows for the
+    exact selected setting (e.g. seed runs never evaluated with the external classifier). The TEST command always
+    applies the selected inference setting."""
+    base = single[single.run == run]
+    cands = [base[(base.flip == setting["flip"]) & (base.ms == setting["ms"]) & (base.ext_cls == setting["ext_cls"])],
+             base[(base.flip == setting["flip"]) & (base.ms == setting["ms"]) & (~base.ext_cls)],
+             base[~base.ext_cls], base]
+    g = next((c for c in cands if len(c)), base)
+    if setting["short_side"] is not None and (g.short_side == setting["short_side"]).any():
+        g = g[g.short_side == setting["short_side"]]
+    elif setting["short_side"] is None and g.short_side.isna().any():
+        g = g[g.short_side.isna()]
     g = g[g.fusion == setting["fusion"]] if setting["fusion"] in set(g.fusion) else g
     if not len(g):
         return None
@@ -66,7 +75,12 @@ for p in plan["test_runs"] + plan["ablation_runs"]:
     is_main = p in plan["test_runs"]
     nb = "" if is_main and fam(p["run"]) in ("A1_clshead", "A0_baseline") and p["run"].endswith("_s0") else " --no_boundary"
     out = f"results/final/test/{p['run']}"
-    lines.append(f"{PY} --ckpt {p['ckpt']} --fusion {p['fusion']} --fusions none single{tta}{nb} --out {out}_tta > logs/test_{p['run']}_tta.log 2>&1 || echo FAILED {p['run']} tta")
-    lines.append(f"{PY} --ckpt {p['ckpt']} --fusion {p['fusion']} --fusions none single --no_boundary --out {out}_plain > logs/test_{p['run']}_plain.log 2>&1 || echo FAILED {p['run']} plain")
+    # fusion modes that need an image head fall back to 'single' for models without one (A0 etc.)
+    fu = p["fusion"] if (p["fusion"] in ("none", "single") or "clshead" in p["run"] or setting["ext_cls"]) else "single"
+    for tag, args in (("tta", f"--fusions none single{tta}{nb}"), ("plain", "--fusions none single --no_boundary")):
+        cmd = f"{PY} --ckpt {p['ckpt']} --fusion {fu} {args} --out {out}_{tag} > logs/test_{p['run']}_{tag}.log 2>&1"
+        # retry (display-watchdog CUDA timeouts); a retry recomputes the same locked configuration
+        lines.append(f"for i in 1 2 3; do {cmd} && break; echo RETRY {p['run']} {tag} $i; sleep 30; done; "
+                     f"[ -f {out}_{tag}/metrics.json ] || echo FAILED {p['run']} {tag}")
 open("results/final/test_commands.sh", "w").write("\n".join(lines) + "\n")
 print(json.dumps(plan, indent=1, default=str))

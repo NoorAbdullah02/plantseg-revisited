@@ -9,7 +9,7 @@ while pgrep -f "bash scripts/chain_(final|master4|phase3).sh" > /dev/null; do sl
 for name in A0_baseline_s0 A1_clshead_s0 A5_clshead_sizeweight_s0; do
   CK=$($PY -c "import json,sys;p=json.load(open('results/final/plan.json'));r=[x['ckpt'] for x in p['test_runs']+p['ablation_runs'] if x['run']=='$name'];print(r[0] if r else '')")
   [ -n "$CK" ] || continue
-  $PY -m src.evaluation.cross_dataset --ckpt $CK --dataset riceseg --flip --out results/final/cross/riceseg_$name > logs/cross_$name.log 2>&1 || echo "FAILED cross $name"
+  for i in 1 2 3; do $PY -m src.evaluation.cross_dataset --ckpt $CK --dataset riceseg --flip --out results/final/cross/riceseg_$name > logs/cross_$name.log 2>&1 && break; sleep 30; done; [ -f results/final/cross/riceseg_$name/metrics.json ] || echo "FAILED cross $name"
 done
 git add -A && git commit -qm "Cross-dataset (RiceSeg-5932, binary, zero-shot) results
 

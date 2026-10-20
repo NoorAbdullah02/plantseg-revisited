@@ -59,12 +59,18 @@ def main():
     ap.add_argument("--dataset", default="riceseg", choices=list(ROOTS))
     ap.add_argument("--flip", action="store_true")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--limit", type=int, default=None, help="smoke test only")
+    ap.add_argument("--mem_fraction", type=float, default=None)
     a = ap.parse_args()
+    if a.mem_fraction:
+        torch.cuda.set_per_process_memory_fraction(a.mem_fraction)
     ck = torch.load(a.ckpt, map_location="cpu", weights_only=False)
     cfg = ck["config"]; cfg["model"]["pretrained"] = False
     model = build_model(cfg).cuda().to(memory_format=torch.channels_last)
     model.load_state_dict(ck["model"]); model.eval()
     df = riceseg_pairs(ROOTS[a.dataset])
+    if a.limit:
+        df = df.sample(a.limit, random_state=0)
     dl = DataLoader(BinDS(df), 1, num_workers=6)
     names = pd.read_csv("results/audit/class_distribution.csv").name.values
     rice_ids = {i for i, n in enumerate(names) if n.startswith("rice")}

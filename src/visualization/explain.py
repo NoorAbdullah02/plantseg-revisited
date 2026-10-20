@@ -65,7 +65,10 @@ def main():
     ap.add_argument("--n", type=int, default=8)
     ap.add_argument("--fusion", default="none")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--mem_fraction", type=float, default=None)
     a = ap.parse_args()
+    if a.mem_fraction:
+        torch.cuda.set_per_process_memory_fraction(a.mem_fraction)
     ck = torch.load(a.ckpt, map_location="cpu", weights_only=False)
     cfg = ck["config"]; cfg["model"]["pretrained"] = False
     model = build_model(cfg).cuda(); model.load_state_dict(ck["model"]); model.eval()

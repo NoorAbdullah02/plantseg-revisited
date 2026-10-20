@@ -3,6 +3,7 @@
 cd "$(dirname "$0")/.."
 PY=/home/ice/miniforge3/envs/plantseg-q1/bin/python
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+retry() { for i in 1 2 3; do "$@" && return 0; echo "RETRY $i: $*" | cut -c1-200; sleep 30; done; return 1; }
 sleep 30
 while pgrep -f "bash scripts/chain_(master4|phase3).sh" > /dev/null; do sleep 120; done
 [ -f results/final/plan.json ] && { echo "final plan already exists; refusing to re-run the locked test stage"; exit 1; }
@@ -21,12 +22,12 @@ for name in A0_baseline_s0 $SEL; do
   CK=$($PY -c "import json;p=json.load(open('results/final/plan.json'));print([r['ckpt'] for r in p['test_runs'] if r['run']=='$name'][0])")
   for c in gaussian_blur motion_blur jpeg gaussian_noise low_light shadow occlusion downscale; do
     for s in 1 3 5; do
-      $PY -m src.evaluation.evaluate --split test --i_confirm_final_test --ckpt $CK --fusion single --flip --no_boundary --corruption $c --severity $s --out results/final/robust/${name}__${c}${s} > /dev/null 2>&1 || echo "FAILED robust $name $c $s"
+      retry $PY -m src.evaluation.evaluate --split test --i_confirm_final_test --ckpt $CK --fusion single --flip --no_boundary --corruption $c --severity $s --out results/final/robust/${name}__${c}${s} > /dev/null 2>&1 || echo "FAILED robust $name $c $s"
     done
   done
 done
 CK=$($PY -c "import json;p=json.load(open('results/final/plan.json'));print([r['ckpt'] for r in p['test_runs'] if r['run']=='$SEL'][0])")
-$PY -m src.visualization.explain --ckpt $CK --split val --n 8 --fusion single --out results/figures/explain/A1_val_examples > logs/explain.log 2>&1 || echo "FAILED explain"
+retry $PY -m src.visualization.explain --ckpt $CK --split val --n 8 --fusion single --out results/figures/explain/A1_val_examples > logs/explain.log 2>&1 || echo "FAILED explain"
 $PY scripts/summarize_final.py > results/tables/final_summary.txt 2>&1 || echo "FAILED summarize"
 git add -A && git commit -qm "Locked test results, statistics, robustness, explainability
 

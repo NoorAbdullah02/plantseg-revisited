@@ -69,3 +69,4 @@
   Overlap with PlantSeg: 0 exact (MD5), 0 near (pHash <= 6) -> results/audit/cross_riceseg_overlap.csv.
   Zero-shot binary evaluation queued after the final stage (scripts/chain_cross.sh). Coffee-rust (Roboflow) needs an
   account -> user to download if wanted; LesionSet license unverified + login -> not used.
+- 2026-10-20 17:22 Code smoke test of the test-split path with the test manifest REPLACED by 3 val images (monkeypatched; no test image loaded); its log line was removed from results/test_eval_log.jsonl (file did not exist before).
