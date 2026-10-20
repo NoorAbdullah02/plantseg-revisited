@@ -64,3 +64,8 @@
   BEFORE any test evaluation; then test evals (selected inference setting + plain), paired bootstrap A0 vs A1,
   robustness (8 corruptions x severities 1/3/5, single-scale+flip), Seg-Grad-CAM figure, summary tables.
   The script refuses to run twice (test touched once). Cross-dataset needs internet -> deferred.
+- 2026-10-20 Cross-dataset data: RiceSeg-5932 masks (20.1 MB) + Sethy 2020 rice images (171 MB), both CC BY 4.0, SHA256
+  verified, stored at /Research/PlantSeg/external/riceseg. 5,932/5,932 pairs; JPEG masks -> lesion = value >= 128.
+  Overlap with PlantSeg: 0 exact (MD5), 0 near (pHash <= 6) -> results/audit/cross_riceseg_overlap.csv.
+  Zero-shot binary evaluation queued after the final stage (scripts/chain_cross.sh). Coffee-rust (Roboflow) needs an
+  account -> user to download if wanted; LesionSet license unverified + login -> not used.
