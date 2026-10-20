@@ -71,3 +71,11 @@
   account -> user to download if wanted; LesionSet license unverified + login -> not used.
 - 2026-10-20 17:22 Code smoke test of the test-split path with the test manifest REPLACED by 3 val images (monkeypatched; no test image loaded); its log line was removed from results/test_eval_log.jsonl (file did not exist before).
 - 2026-10-20 17:30 Pre-flight smoke tests passed (GPU, small subsets, no test images): test-split code path, robustness eval, Seg-Grad-CAM, cross-dataset eval, final summary. Added retries for all unattended evals; chain_final/chain_cross relaunched.
+- 2026-10-20 Phase 3 (VAL): classifiers C0 ConvNeXt-B-384 top-1 80.7%, C1 ConvNeXt-L-384 82.7%. Best ensemble so far:
+  A0+A1+A3+A4+A5 (+C0/C1 probabilities, cls+pix, flip, single-scale) 47.03/60.53 (~380 ms). The multi-scale ensemble
+  OOMed (5 large models on GPU) -> added --offload (models on CPU, moved one at a time; identical results); it is re-run
+  in chain_final before the final selection, together with an A1 3-seed ensemble (VAL only).
+- 2026-10-20 18:00 Bug: master4 waited forever because a stale wrapper shell's command line matched its pgrep pattern
+  (lost ~3 min). Killed it; all waiting chains now use anchored patterns (pgrep -f "^bash scripts/...").
+  Seeds started 18:01. Added scripts/make_figures.py + chain_figs.sh (paper figures, per-host, per-source,
+  top confusions, failure/success Grad-CAM galleries) as the last unattended step. All smoke-tested on val stand-ins.

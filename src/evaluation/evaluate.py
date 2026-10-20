@@ -63,6 +63,8 @@ def main():
     ap.add_argument("--prior_t", type=float, default=0.0,
                     help="post-hoc prior correction p(c) <- p(c)*prior_c^t (train-pixel prior); t chosen on VAL only. "
                          "Re-calibrates logit-adjusted models (A2) between balanced (t=0) and frequency-aware (t=1)")
+    ap.add_argument("--offload", action="store_true",
+                    help="ensembles: keep models on CPU and move one at a time to the GPU (identical results, less memory)")
     ap.add_argument("--limit", type=int, default=None, help="smoke test only: first N images")
     ap.add_argument("--corruption", default=None)
     ap.add_argument("--severity", type=int, default=0)
@@ -77,7 +79,8 @@ def main():
         ck = torch.load(path, map_location="cpu", weights_only=False)
         cfg = ck["config"]
         cfg["model"]["pretrained"] = False
-        m_ = build_model(cfg).cuda().to(memory_format=torch.channels_last)
+        m_ = build_model(cfg).to(memory_format=torch.channels_last)
+        m_ = m_ if a.offload else m_.cuda()
         m_.load_state_dict(ck["model"])
         models.append(m_.eval())
     model = models[0]
@@ -113,7 +116,11 @@ def main():
         torch.cuda.synchronize(); t0 = time.time()
         probs, cls, ncls = 0, 0, 0
         for m_ in models:
+            if a.offload:
+                m_.cuda()
             p_, c_ = predict_lowres(m_, x, flip=a.flip, scales=tuple(a.scales))
+            if a.offload:
+                m_.cpu()
             probs = probs + p_ / len(models)
             if c_ is not None:
                 cls, ncls = cls + c_, ncls + 1

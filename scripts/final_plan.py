@@ -82,5 +82,23 @@ for p in plan["test_runs"] + plan["ablation_runs"]:
         # retry (display-watchdog CUDA timeouts); a retry recomputes the same locked configuration
         lines.append(f"for i in 1 2 3; do {cmd} && break; echo RETRY {p['run']} {tag} $i; sleep 30; done; "
                      f"[ -f {out}_{tag}/metrics.json ] || echo FAILED {p['run']} {tag}")
+if "best_ensemble" in plan:
+    e = plan["best_ensemble"]
+    cks = [f"checkpoints/{x.split(':')[0]}/best_{x.split(':')[1]}.pth" for x in e["runs"].split("+")]
+    if all(os.path.exists(c) for c in cks):
+        etta = (" --flip" if e["flip"] else "") + (f" {MS}" if e["ms"] else "")
+        if e["ext_cls"]:
+            ext = []
+            for c in ("C0_cnb384", "C1_cnl384"):
+                if os.path.exists(f"experiments/{c}/val_probs.csv"):
+                    a_ = json.load(open(f"experiments/{c}/args.json"))
+                    line = (f"[ -f experiments/{c}/test_probs.csv ] || /home/ice/miniforge3/envs/plantseg-q1/bin/python -m "
+                            f"src.trainers.train_cls --backbone {a_['backbone']} --res {a_['res']} --name {c} --predict_test "
+                            f"> logs/test_{c}.log 2>&1 || echo FAILED {c}")
+                    lines.append(line); ext.append(f"experiments/{c}/test_probs.csv")
+            etta += " --ext_cls " + " ".join(ext)
+        cmd = (f"{PY} --ckpt {' '.join(cks)} --fusion {e['fusion']} --fusions none single cls cls+pix{etta} --no_boundary --offload "
+               f"--out results/final/test/ENSEMBLE_tta > logs/test_ensemble.log 2>&1")
+        lines.append(f"for i in 1 2 3; do {cmd} && break; sleep 30; done; [ -f results/final/test/ENSEMBLE_tta/metrics.json ] || echo FAILED ensemble")
 open("results/final/test_commands.sh", "w").write("\n".join(lines) + "\n")
 print(json.dumps(plan, indent=1, default=str))
