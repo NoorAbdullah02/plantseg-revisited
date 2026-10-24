@@ -83,3 +83,10 @@
   claims limited to audit, leakage-free protocol, single-disease analysis, results), FLOPs (786 GFLOPs @512, 235M params;
   published table lists ConvNeXt-L as 121M — noted), model-output unit tests (23 tests pass), Pareto list, boundary figure,
   95% CI for seeds, architecture figure, auto-generated paper Tables I–IX with provenance (scripts/make_tables.py).
+- 2026-10-24 Chains final/cross/figs had died before running (empty logs; likely killed with the app session; test
+  never touched). Relaunched as systemd user units (plantseg-chain-*). Multi-seed VAL (3 seeds, best ckpt per run by rule):
+  A0+TTA 45.36±1.20 / 58.91±0.59; A1+TTA 46.65±0.42 / 60.76±1.40; A1 plain 45.32±0.66 / 60.48±0.92.
+  Seed 0 was the best seed (47.03/62.34) — report mean±std as the main number.
+- Q1 strengthening: corrected leaderboard queued (scripts/chain_bench.sh, after the final stage): SegFormer MiT-B5 (HF
+  'nvidia/mit-b5', mmseg-style lr 6e-5/head x10), UPerNet ConvNeXt-B (40k), ConvNeXt-B + image head (tests transfer of
+  the A1 prior to another backbone). One test eval each, checkpoint chosen on val.

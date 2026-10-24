@@ -1,0 +1,64 @@
+{
+  "ckpt": "checkpoints/A1_clshead_seed1/best_single_mAcc.pth",
+  "split": "val",
+  "fusion": "single",
+  "flip": false,
+  "scales": [
+    1.0
+  ],
+  "short_side": null,
+  "prior_t": 0.0,
+  "corruption": null,
+  "severity": 0,
+  "n_images": 846,
+  "train_iter": 38000,
+  "mIoU": 0.45894712522019254,
+  "mAcc": 0.6147653543343381,
+  "mDice": 0.5730132860771799,
+  "aAcc": 0.8989751597927343,
+  "lesion_IoU": 0.6492535082799522,
+  "bg_IoU": 0.9074113669914814,
+  "lesion_recall": 0.779314881162169,
+  "disease_id_acc_on_detected_lesion": 0.8497521011791374,
+  "latency_ms_mean": 53.56061983051821,
+  "peak_mem_gb": 3.128782272338867,
+  "n_params_M": 235.142683,
+  "ckpts": [
+    "checkpoints/A1_clshead_seed1/best_single_mAcc.pth"
+  ],
+  "ext_cls": null,
+  "fusion_summary": {
+    "none": {
+      "mIoU": 0.4474139724351102,
+      "mAcc": 0.6062053427812492
+    },
+    "cls": {
+      "mIoU": 0.4494762560527876,
+      "mAcc": 0.6083698777816821
+    },
+    "cls+pix": {
+      "mIoU": 0.45349139338024985,
+      "mAcc": 0.6121736107863419
+    }
+  },
+  "image_disease_acc_majority": 0.8120567375886525,
+  "image_disease_acc_cls_head": 0.8250591016548463,
+  "mIoU_rare": 0.38572651040889544,
+  "mAcc_rare": 0.5050657491874251,
+  "mIoU_medium": 0.40631685240869553,
+  "mAcc_medium": 0.5796659014635074,
+  "mIoU_frequent": 0.568194532222336,
+  "mAcc_frequent": 0.7443482421716693,
+  "lesion_recall_tiny": 0.5499922495534285,
+  "lesion_detect50_tiny": 0.5871643149749659,
+  "n_lesions_tiny": 2197,
+  "lesion_recall_small": 0.5725325482310119,
+  "lesion_detect50_small": 0.6205049732211171,
+  "n_lesions_small": 2614,
+  "lesion_recall_medium": 0.6310640026176425,
+  "lesion_detect50_medium": 0.6893106893106893,
+  "n_lesions_medium": 1001,
+  "lesion_recall_large": 0.6979119186119245,
+  "lesion_detect50_large": 0.7405731523378583,
+  "n_lesions_large": 663
+}

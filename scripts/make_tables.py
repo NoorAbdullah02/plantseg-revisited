@@ -59,7 +59,12 @@ for n, l in [("A0_baseline_s0_plain", "A0 ConvNeXt-L UPerNet, reproduced, no TTA
              ("A0_baseline_s0_tta", "A0 + official multi-scale/flip TTA [ours-test]"),
              ("A1_clshead_s0_plain", "**Proposed (A1), no TTA** [ours-test]"),
              ("A1_clshead_s0_tta", "**Proposed (A1) + TTA** [ours-test]"),
-             ("ENSEMBLE_tta", "Ensemble (val-selected) [ours-test]")]:
+             ("ENSEMBLE_tta", "Ensemble (val-selected) [ours-test]"),
+             ("B1_segformer_b5_s0_plain", "SegFormer MiT-B5, our protocol, no TTA [ours-test] (published 26.28/39.57)"),
+             ("B2_convnext_base_s0_plain", "UPerNet ConvNeXt-B, our protocol, no TTA [ours-test] (published 40.69/52.72)"),
+             ("B3_convnext_base_clshead_s0_plain", "ConvNeXt-B + image head (A1 on another backbone), no TTA [ours-test]"),
+             ("B2_convnext_base_s0_tta", "UPerNet ConvNeXt-B + TTA [ours-test]"),
+             ("B3_convnext_base_clshead_s0_tta", "ConvNeXt-B + image head + TTA [ours-test]")]:
     add(trow(n, l))
 
 section("Table V — Ablation (single seed; test, with and without TTA) [ours-test]")

@@ -1,0 +1,5 @@
+# Does the image-level head (A1) transfer to another backbone? ConvNeXt-B + head, otherwise identical to B2.
+model: {backbone: convnext_base.fb_in22k, grad_ckpt: true, cls_head: true}
+loss: {cls_w: 0.4}
+train: {batch: 4, accum: 2, val_interval: 2000, val_fusion: [none, single, cls, cls+pix]}
+sched: {iters: 40000, warmup: 1500}

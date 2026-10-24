@@ -1,0 +1,6 @@
+# Corrected-leaderboard baseline: SegFormer MiT-B5 (published PlantSeg row 26.28/39.57), mmseg-style recipe, our protocol.
+model: {backbone: "hf_segformer:nvidia/mit-b5", grad_ckpt: true, aux: false, cls_head: false}
+optim: {lr: 6.0e-4, wd: 0.01, backbone_lr_mult: 0.1, layer_decay: null}
+loss: {aux_w: 0.0}
+train: {batch: 4, accum: 2, val_interval: 2000, val_fusion: [none, single]}
+sched: {iters: 40000, warmup: 1500}

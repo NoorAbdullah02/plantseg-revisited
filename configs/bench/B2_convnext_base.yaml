@@ -1,0 +1,4 @@
+# Corrected-leaderboard baseline: UPerNet ConvNeXt-B IN-22k (published row 40.69/52.72), same recipe as A0.
+model: {backbone: convnext_base.fb_in22k, grad_ckpt: true}
+train: {batch: 4, accum: 2, val_interval: 2000, val_fusion: [none, single]}
+sched: {iters: 40000, warmup: 1500}

@@ -73,10 +73,36 @@ class ViTPyramid(nn.Module):
         return [self.up4(fs[0]), self.up8(fs[1]), self.id16(fs[2]), self.down32(fs[3])]
 
 
+class HFSegFormer(nn.Module):
+    """SegFormer (Xie et al. 2021) encoder + its all-MLP decoder from HF transformers ('nvidia/mit-bX' ImageNet weights).
+    Exposes backbone/decode attributes so param_groups can give the decoder the 10x head learning rate (mmseg recipe)."""
+
+    def __init__(self, name, num_classes, pretrained, grad_ckpt):
+        super().__init__()
+        from transformers import SegformerConfig, SegformerForSemanticSegmentation
+        if pretrained:
+            m = SegformerForSemanticSegmentation.from_pretrained(name, num_labels=num_classes, ignore_mismatched_sizes=True)
+        else:
+            m = SegformerForSemanticSegmentation(SegformerConfig.from_pretrained(name, num_labels=num_classes))
+        if grad_ckpt:
+            m.gradient_checkpointing_enable()
+        self.backbone, self.decode = m.segformer, m.decode_head
+
+    def forward(self, x):
+        hs = self.backbone(x, output_hidden_states=True).hidden_states
+        return self.decode(hs)
+
+
 class Segmentor(nn.Module):
     def __init__(self, backbone, num_classes=116, pretrained=True, head_ch=512, aux=True, cls_head=False,
                  grad_ckpt=False, drop_path=0.3, vit_indices=None):
         super().__init__()
+        self.hf = False
+        if backbone.startswith("hf_segformer:"):
+            hfm = HFSegFormer(backbone.split(":", 1)[1], num_classes, pretrained, grad_ckpt)
+            # register encoder as `backbone` and decoder as `decode` only (so param_groups sees the right prefixes)
+            self.hf, self.backbone, self.decode, self.aux, self.cls_head = True, hfm.backbone, hfm.decode, None, None
+            return
         self.is_vit = vit_indices is not None
         if self.is_vit:
             self.backbone = ViTPyramid(backbone, pretrained, vit_indices, grad_ckpt, drop_path)
@@ -93,6 +119,10 @@ class Segmentor(nn.Module):
 
     def forward(self, x):
         H, W = x.shape[2:]
+        if self.hf:
+            seg = self.decode(self.backbone(x, output_hidden_states=True).hidden_states)
+            return {"seg": seg, "size": (H, W)} if self.training else \
+                {"seg": F.interpolate(seg, (H, W), mode="bilinear", align_corners=False)}
         feats = self.backbone(x)
         seg = self.decode(feats)
         if self.training:

@@ -1,0 +1,22 @@
+== single models (top 12)
+                                runs  fusion  ext_cls  flip    ms  short_side  prior_t  mIoU  mAcc  score  latency_ms
+           A1_clshead_s0:single_mAcc  single    False  True  True         NaN      0.0 47.03 62.34  54.69      682.61
+A5_clshead_sizeweight_s0:single_mIoU cls+pix     True  True False         NaN      0.0 47.08 61.70  54.39       88.74
+           A1_clshead_s0:single_mAcc     cls    False  True  True         NaN      0.0 46.28 62.24  54.26      682.61
+           A1_clshead_s0:single_mAcc cls+pix    False  True False       640.0      0.0 45.79 62.48  54.13      130.17
+           A1_clshead_s0:single_mIoU  single    False  True  True         NaN      0.0 47.36 60.52  53.94      682.83
+           A1_clshead_s0:single_mAcc cls+pix    False  True  True         NaN      0.0 46.04 61.79  53.92      682.61
+           A1_clshead_s0:single_mIoU cls+pix     True  True False         NaN      0.0 46.79 61.00  53.90       88.78
+A5_clshead_sizeweight_s0:single_mAcc cls+pix    False  True  True         NaN      0.0 45.38 62.35  53.87      683.44
+           A1_clshead_s0:single_mIoU cls+pix    False  True  True         NaN      0.0 47.24 60.24  53.74      682.83
+        A1_clshead_seed1:single_mIoU cls+pix    False  True  True         NaN      0.0 46.72 60.67  53.70      682.85
+        A1_clshead_seed1:single_mAcc  single    False False False         NaN      0.0 45.89 61.48  53.69       53.56
+        A1_clshead_seed1:single_mIoU  single    False False False         NaN      0.0 46.38 60.96  53.67       53.53
+== ensembles (top 6)
+                                                                                                                                                   runs  fusion  ext_cls  flip    ms  short_side  prior_t  mIoU  mAcc  score  latency_ms
+A0_baseline_s0:single_mIoU+A1_clshead_s0:single_mIoU+A3_sizeweight_s0:single_mIoU+A4_boundaryweight_s0:single_mIoU+A5_clshead_sizeweight_s0:single_mIoU cls+pix     True  True False         NaN      0.0 47.03 60.53  53.78      379.72
+A0_baseline_s0:single_mIoU+A1_clshead_s0:single_mIoU+A3_sizeweight_s0:single_mIoU+A4_boundaryweight_s0:single_mIoU+A5_clshead_sizeweight_s0:single_mIoU     cls    False  True False         NaN      0.0 46.58 60.14  53.36      376.36
+A0_baseline_s0:single_mIoU+A1_clshead_s0:single_mIoU+A3_sizeweight_s0:single_mIoU+A4_boundaryweight_s0:single_mIoU+A5_clshead_sizeweight_s0:single_mIoU     cls     True  True False         NaN      0.0 45.99 60.03  53.01      379.72
+A0_baseline_s0:single_mIoU+A1_clshead_s0:single_mIoU+A3_sizeweight_s0:single_mIoU+A4_boundaryweight_s0:single_mIoU+A5_clshead_sizeweight_s0:single_mIoU  single    False  True False         NaN      0.0 46.10 59.27  52.69      376.36
+A0_baseline_s0:single_mIoU+A1_clshead_s0:single_mIoU+A3_sizeweight_s0:single_mIoU+A4_boundaryweight_s0:single_mIoU+A5_clshead_sizeweight_s0:single_mIoU  single     True  True False         NaN      0.0 46.10 59.27  52.69      379.72
+A0_baseline_s0:single_mIoU+A1_clshead_s0:single_mIoU+A3_sizeweight_s0:single_mIoU+A4_boundaryweight_s0:single_mIoU+A5_clshead_sizeweight_s0:single_mIoU cls+pix    False  True False         NaN      0.0 45.52 59.24  52.38      376.36

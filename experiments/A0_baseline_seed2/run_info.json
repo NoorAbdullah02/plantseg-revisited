@@ -1,0 +1,85 @@
+{
+  "config": {
+    "data_root": "/Research/PlantSeg/dataset",
+    "seed": 2,
+    "model": {
+      "backbone": "convnext_large.fb_in22k",
+      "pretrained": true,
+      "head_ch": 512,
+      "aux": true,
+      "cls_head": false,
+      "grad_ckpt": true,
+      "drop_path": 0.3,
+      "vit_indices": null
+    },
+    "data": {
+      "crop": 512,
+      "scale": [
+        2048,
+        512
+      ],
+      "ratio_range": [
+        0.5,
+        2.0
+      ],
+      "cat_max_ratio": 0.75,
+      "sampler": "random",
+      "rcs_temp": 0.0,
+      "num_workers": 8,
+      "pixel_weights": null
+    },
+    "optim": {
+      "lr": 0.0001,
+      "wd": 0.05,
+      "backbone_lr_mult": 1.0,
+      "layer_decay": 0.9,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "clip_grad": null
+    },
+    "sched": {
+      "iters": 40000,
+      "warmup": 1500,
+      "power": 1.0,
+      "min_lr": 0.0
+    },
+    "train": {
+      "batch": 4,
+      "accum": 2,
+      "amp": "bf16",
+      "channels_last": true,
+      "val_interval": 2000,
+      "log_interval": 50,
+      "ema": null,
+      "val_fusion": [
+        "none",
+        "single"
+      ],
+      "max_val_images": null
+    },
+    "loss": {
+      "aux_w": 0.4,
+      "dice_w": 0.0,
+      "cls_w": 0.0,
+      "logit_adjust_tau": 0.0,
+      "class_weight": "none"
+    }
+  },
+  "env": {
+    "python": "3.12.14",
+    "torch": "2.13.0+cu132",
+    "cuda": "13.2",
+    "cudnn": 92000,
+    "timm": "1.0.30",
+    "gpu": "NVIDIA GeForce RTX 5070",
+    "gpu_mem_gb": 11.5,
+    "driver": "595.91.07",
+    "host": "ICEZone",
+    "git": "838dc5968f1bdd23e9b7275c34f3e8b79a128488"
+  },
+  "name": "A0_baseline_seed2",
+  "n_params": 234962856,
+  "start": "2026-10-21 20:57:37"
+}
