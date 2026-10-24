@@ -25,8 +25,8 @@
   "bg_IoU": 0.908467192216582,
   "lesion_recall": 0.7716867596318469,
   "disease_id_acc_on_detected_lesion": 0.8417704310983495,
-  "latency_ms_mean": 2543.374443734585,
-  "peak_mem_gb": 9.642336368560791,
+  "latency_ms_mean": 2485.0752296969385,
+  "peak_mem_gb": 10.01152229309082,
   "n_params_M": 705.428049,
   "ckpts": [
     "checkpoints/A1_clshead_s0/best_single_mAcc.pth",

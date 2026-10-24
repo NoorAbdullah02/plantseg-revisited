@@ -91,3 +91,4 @@
   'nvidia/mit-b5', mmseg-style lr 6e-5/head x10), UPerNet ConvNeXt-B (40k), ConvNeXt-B + image head (tests transfer of
   the A1 prior to another backbone). One test eval each, checkpoint chosen on val.
 - 2026-10-24 ~21:08 PC rebooted (uptime reset) -> all systemd units lost after ~45 min; test untouched. A1 3-seed ensemble VAL (ms+flip) had finished: single 47.99/62.35, cls 48.21/61.87, cls+pix 47.89/61.93 (2.5 s/img). All 4 chains relaunched 21:10.
+- 2026-10-24 22:45:35 Final plan fixed from VAL before any test evaluation: results/final/plan.json
