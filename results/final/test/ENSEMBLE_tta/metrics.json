@@ -1,0 +1,74 @@
+{
+  "ckpt": "checkpoints/A1_clshead_s0/best_single_mAcc.pth",
+  "split": "test",
+  "fusion": "single",
+  "flip": true,
+  "scales": [
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75
+  ],
+  "short_side": null,
+  "prior_t": 0.0,
+  "corruption": null,
+  "severity": 0,
+  "n_images": 1561,
+  "train_iter": 28000,
+  "mIoU": 0.4919458483366439,
+  "mAcc": 0.6287458562619118,
+  "mDice": 0.6137328779823542,
+  "aAcc": 0.9011379220299515,
+  "lesion_IoU": 0.7121114153220667,
+  "bg_IoU": 0.9177996105571602,
+  "lesion_recall": 0.8315202628811865,
+  "disease_id_acc_on_detected_lesion": 0.8191930779211447,
+  "latency_ms_mean": 2498.7738834248717,
+  "peak_mem_gb": 9.62804365158081,
+  "n_params_M": 705.428049,
+  "ckpts": [
+    "checkpoints/A1_clshead_s0/best_single_mAcc.pth",
+    "checkpoints/A1_clshead_seed1/best_single_mAcc.pth",
+    "checkpoints/A1_clshead_seed2/best_single_mAcc.pth"
+  ],
+  "ext_cls": null,
+  "dedup_n_images": 1331,
+  "dedup_mIoU": 0.482867329543661,
+  "dedup_mAcc": 0.6220945327000742,
+  "fusion_summary": {
+    "none": {
+      "mIoU": 0.47360666932227125,
+      "mAcc": 0.6234401463568305
+    },
+    "cls": {
+      "mIoU": 0.4858617890516119,
+      "mAcc": 0.6287778518328979
+    },
+    "cls+pix": {
+      "mIoU": 0.4898861496268129,
+      "mAcc": 0.629826329062743
+    }
+  },
+  "image_disease_acc_majority": 0.8116591928251121,
+  "image_disease_acc_cls_head": 0.8155028827674567,
+  "mIoU_rare": 0.5113660172392841,
+  "mAcc_rare": 0.6295264135149076,
+  "mIoU_medium": 0.39147611945519,
+  "mAcc_medium": 0.5335900502064763,
+  "mIoU_frequent": 0.5604958402822094,
+  "mAcc_frequent": 0.7122984313215976,
+  "lesion_recall_tiny": 0.4897593681446405,
+  "lesion_detect50_tiny": 0.5166028097062579,
+  "n_lesions_tiny": 3132,
+  "lesion_recall_small": 0.5878771559028656,
+  "lesion_detect50_small": 0.6314791403286979,
+  "n_lesions_small": 4746,
+  "lesion_recall_medium": 0.6287406125241994,
+  "lesion_detect50_medium": 0.6742105263157895,
+  "n_lesions_medium": 1900,
+  "lesion_recall_large": 0.6868147959738282,
+  "lesion_detect50_large": 0.7276958882854926,
+  "n_lesions_large": 1289
+}
