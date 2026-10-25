@@ -1,0 +1,20 @@
+{
+  "dataset": "riceseg",
+  "ckpt": "checkpoints/A5_clshead_sizeweight_s0/best_single_mAcc.pth",
+  "n_images": 5932,
+  "flip": true,
+  "lesion_IoU": 0.4578503354151096,
+  "lesion_Dice": 0.6281170629010294,
+  "precision": 0.6470912060321503,
+  "recall": 0.6102239491554261,
+  "background_IoU": 0.9600184443851831,
+  "lesion_BF1": 0.5640573352375006,
+  "mean_image_IoU": 0.45616678820659107,
+  "frac_pred_rice_disease": 0.39227916385704653,
+  "per_group_IoU": {
+    "Bacterialblight": 0.4197,
+    "Blast": 0.5138,
+    "Brownspot": 0.4838,
+    "Tungro": 0.4031
+  }
+}
