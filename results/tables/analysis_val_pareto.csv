@@ -1,0 +1,14 @@
+eval_dir,n_models,runs,ext_cls,flip,ms,short_side,prior_t,latency_ms,params_M,fusion,mIoU,mAcc,score,beats_both_published
+A2_logitadj_s0__best_single_mAcc__val__single_flip_s640,1,A2_logitadj_s0:single_mAcc,False,True,False,640.0,0.0,129.2968346304332,234.962856,single,25.065132254197465,75.84992193802752,50.45752709611249,False
+A2_logitadj_s0__best_single_mIoU__val__single_flip,1,A2_logitadj_s0:single_mIoU,False,True,False,,0.0,87.47231010591233,234.962856,single,27.78456476190249,75.22595977645288,51.505262269177685,False
+A2_logitadj_s0__best_single_mAcc__val__single_flip_pt0.25,1,A2_logitadj_s0:single_mAcc,False,True,False,,0.25,88.91154129354905,234.962856,single,31.30659021091975,74.57691676343254,52.94175348717614,False
+A2_logitadj_s0__best_single_mIoU__val__single_flip_pt0.25,1,A2_logitadj_s0:single_mIoU,False,True,False,,0.25,88.96631973393606,234.962856,single,32.784703940465896,74.47426932067154,53.62948663056872,False
+A2_logitadj_s0__best_single_mAcc__val__single_flip_pt0.5,1,A2_logitadj_s0:single_mAcc,False,True,False,,0.5,88.66277602850043,234.962856,none,34.549956357158834,70.45374522449553,52.501850790827184,False
+A2_logitadj_s0__best_single_mAcc__val__single_flip_pt0.5,1,A2_logitadj_s0:single_mAcc,False,True,False,,0.5,88.66277602850043,234.962856,single,35.90490416278575,70.09970052429485,53.00230234354029,False
+A2_logitadj_s0__best_single_mIoU__val__single_flip_pt0.5,1,A2_logitadj_s0:single_mIoU,False,True,False,,0.5,88.62813502798183,234.962856,single,36.191582999339566,69.79789344241412,52.99473822087684,False
+A2_logitadj_s0__best_single_mAcc__val__single_flip_pt0.75,1,A2_logitadj_s0:single_mAcc,False,True,False,,0.75,88.44271312854237,234.962856,none,40.363914213928346,66.06368571576469,53.21379996484652,False
+A2_logitadj_s0__best_single_mIoU__val__single_flip_pt0.75,1,A2_logitadj_s0:single_mIoU,False,True,False,,0.75,88.5413625719431,234.962856,none,40.67756759468097,65.6811198939166,53.17934374429879,False
+A2_logitadj_s0__best_single_mAcc__val__single_flip_pt0.75,1,A2_logitadj_s0:single_mAcc,False,True,False,,0.75,88.44271312854237,234.962856,single,41.39064629168604,65.33275965198516,53.3617029718356,False
+A1_clshead_s0__best_single_mAcc__val__single_flip_s640,1,A1_clshead_s0:single_mAcc,False,True,False,640.0,0.0,130.17211516036713,235.142683,cls+pix,45.78787299969902,62.480946461048944,54.13440973037398,False
+A1_clshead_s0+ens3__best_single_mAcc__val__single_flip_ms,3,A1_clshead_s0:single_mAcc+A1_clshead_seed1:single_mAcc+A1_clshead_seed2:single_mAcc,False,True,True,,0.0,2485.0752296969385,705.428049,single,47.98991954693615,62.34931673554552,55.16961814124083,True
+A1_clshead_s0+ens3__best_single_mAcc__val__single_flip_ms,3,A1_clshead_s0:single_mAcc+A1_clshead_seed1:single_mAcc+A1_clshead_seed2:single_mAcc,False,True,True,,0.0,2485.0752296969385,705.428049,cls,48.20555940153891,61.87198482177705,55.03877211165798,True

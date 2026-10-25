@@ -1,0 +1,26 @@
+gt,predicted_as,frac_of_gt_pixels,same_host
+broccoli alternaria leaf spot,cauliflower alternaria leaf spot,0.6444,False
+tobacco frogeye leaf spot,potato early blight,0.6046,False
+cauliflower alternaria leaf spot,broccoli alternaria leaf spot,0.593,False
+eggplant cercospora leaf spot,cauliflower alternaria leaf spot,0.5501,False
+blueberry botrytis blight,blueberry scorch,0.5048,True
+bell pepper frogeye leaf spot,soybean frog eye leaf spot,0.4955,False
+cucumber powdery mildew,zucchini powdery mildew,0.4584,False
+wheat bacterial leaf streak (black chaff),wheat head scab,0.4546,True
+broccoli ring spot,broccoli alternaria leaf spot,0.3983,True
+tomato mosaic virus,tomato yellow leaf curl virus,0.3981,True
+tomato bacterial leaf spot,soybean brown spot,0.3904,False
+corn northern leaf blight,wheat septoria blotch,0.3873,False
+corn gray leaf spot,corn rust,0.3714,True
+ginger sheath blight,rice sheath blight,0.3583,False
+carrot alternaria leaf blight,carrot cercospora leaf blight,0.3216,True
+tomato septoria leaf spot,tomato bacterial leaf spot,0.3202,True
+cucumber powdery mildew,squash powdery mildew,0.3161,False
+soybean bacterial blight,soybean brown spot,0.3152,True
+cauliflower alternaria leaf spot,cabbage alternaria leaf spot,0.3108,False
+banana cordana leaf spot,banana black leaf streak,0.3082,True
+zucchini bacterial wilt,cucumber bacterial wilt,0.3076,False
+broccoli ring spot,cauliflower alternaria leaf spot,0.3,False
+zucchini downy mildew,tobacco blue mold,0.2967,False
+coffee brown eye spot,coffee berry blotch,0.292,True
+bean halo blight,blueberry rust,0.2867,False
