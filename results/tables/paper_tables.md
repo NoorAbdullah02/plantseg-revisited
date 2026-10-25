@@ -71,10 +71,10 @@ Test images with exact/near duplicates in train/val: 230 / 1,561 (results/audit/
 | **Proposed (A1) + TTA** [ours-test] | 48.76 | 63.97 | 47.98 | 63.06 | 659 |
 | Ensemble (val-selected) [ours-test] | 49.19 | 62.87 | 48.29 | 62.21 | 2499 |
 | SegFormer MiT-B5, our protocol, no TTA [ours-test] (published 26.28/39.57) | not available | | | | |
-| UPerNet ConvNeXt-B, our protocol, no TTA [ours-test] (published 40.69/52.72) | not available | | | | |
-| ConvNeXt-B + image head (A1 on another backbone), no TTA [ours-test] | not available | | | | |
-| UPerNet ConvNeXt-B + TTA [ours-test] | not available | | | | |
-| ConvNeXt-B + image head + TTA [ours-test] | not available | | | | |
+| UPerNet ConvNeXt-B, our protocol, no TTA [ours-test] (published 40.69/52.72) | 43.52 | 59.85 | 42.60 | 58.69 | 41 |
+| ConvNeXt-B + image head (A1 on another backbone), no TTA [ours-test] | 45.41 | 61.53 | 44.14 | 60.18 | 41 |
+| UPerNet ConvNeXt-B + TTA [ours-test] | 44.94 | 61.01 | 44.29 | 59.83 | 543 |
+| ConvNeXt-B + image head + TTA [ours-test] | 46.50 | 62.30 | 45.28 | 60.77 | 544 |
 
 ## Table V — Ablation (single seed; test, with and without TTA) [ours-test]
 
@@ -89,21 +89,25 @@ Test images with exact/near duplicates in train/val: 230 / 1,561 (results/audit/
 
 ## Table VI — Multi-seed (3 seeds) mean ± std, 95% CI half-width [ours-test]
 
-| family                | mode   |   n_seeds |   mIoU_mean |   mIoU_std |   mAcc_mean |   mAcc_std |   mIoU_ci95_halfwidth |   mAcc_ci95_halfwidth | published_ConvNeXt-L   |
-|:----------------------|:-------|----------:|------------:|-----------:|------------:|-----------:|----------------------:|----------------------:|:-----------------------|
-| A0_baseline           | plain  |         3 |       45.97 |       0.16 |       59.97 |       0.87 |                  0.4  |                  2.16 | 46.24 / 59.97          |
-| A0_baseline           | tta    |         3 |       46.23 |       0.38 |       60.2  |       1.44 |                  0.95 |                  3.58 | 46.24 / 59.97          |
-| A1_clshead            | plain  |         3 |       46.62 |       0.36 |       61.03 |       0.48 |                  0.9  |                  1.18 | 46.24 / 59.97          |
-| A1_clshead            | tta    |         3 |       48.42 |       0.33 |       62.63 |       1.24 |                  0.81 |                  3.09 | 46.24 / 59.97          |
-| A2_logitadj           | plain  |         1 |       27.26 |     nan    |       72.59 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
-| A2_logitadj           | tta    |         1 |       28.09 |     nan    |       74.76 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
-| A3_sizeweight         | plain  |         1 |       46.58 |     nan    |       61.21 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
-| A3_sizeweight         | tta    |         1 |       47.55 |     nan    |       61.85 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
-| A4_boundaryweight     | plain  |         1 |       46.74 |     nan    |       60.77 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
-| A4_boundaryweight     | tta    |         1 |       47.67 |     nan    |       61.22 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
-| A5_clshead_sizeweight | plain  |         1 |       44.83 |     nan    |       62.09 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
-| A5_clshead_sizeweight | tta    |         1 |       45.41 |     nan    |       62.8  |     nan    |                nan    |                nan    | 46.24 / 59.97          |
-| ENSEMBLE              | tta    |         1 |       49.19 |     nan    |       62.87 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| family                   | mode   |   n_seeds |   mIoU_mean |   mIoU_std |   mAcc_mean |   mAcc_std |   mIoU_ci95_halfwidth |   mAcc_ci95_halfwidth | published_ConvNeXt-L   |
+|:-------------------------|:-------|----------:|------------:|-----------:|------------:|-----------:|----------------------:|----------------------:|:-----------------------|
+| A0_baseline              | plain  |         3 |       45.97 |       0.16 |       59.97 |       0.87 |                  0.4  |                  2.16 | 46.24 / 59.97          |
+| A0_baseline              | tta    |         3 |       46.23 |       0.38 |       60.2  |       1.44 |                  0.95 |                  3.58 | 46.24 / 59.97          |
+| A1_clshead               | plain  |         3 |       46.62 |       0.36 |       61.03 |       0.48 |                  0.9  |                  1.18 | 46.24 / 59.97          |
+| A1_clshead               | tta    |         3 |       48.42 |       0.33 |       62.63 |       1.24 |                  0.81 |                  3.09 | 46.24 / 59.97          |
+| A2_logitadj              | plain  |         1 |       27.26 |     nan    |       72.59 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| A2_logitadj              | tta    |         1 |       28.09 |     nan    |       74.76 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| A3_sizeweight            | plain  |         1 |       46.58 |     nan    |       61.21 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| A3_sizeweight            | tta    |         1 |       47.55 |     nan    |       61.85 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| A4_boundaryweight        | plain  |         1 |       46.74 |     nan    |       60.77 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| A4_boundaryweight        | tta    |         1 |       47.67 |     nan    |       61.22 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| A5_clshead_sizeweight    | plain  |         1 |       44.83 |     nan    |       62.09 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| A5_clshead_sizeweight    | tta    |         1 |       45.41 |     nan    |       62.8  |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| B2_convnext_base         | plain  |         1 |       43.52 |     nan    |       59.85 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| B2_convnext_base         | tta    |         1 |       44.94 |     nan    |       61.01 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| B3_convnext_base_clshead | plain  |         1 |       45.41 |     nan    |       61.53 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| B3_convnext_base_clshead | tta    |         1 |       46.5  |     nan    |       62.3  |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| ENSEMBLE                 | tta    |         1 |       49.19 |     nan    |       62.87 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
 
 Paired image-level bootstrap (tta, 2000 resamples, 1561 test images): ΔmIoU = 2.23 [95% CI 0.34, 3.42], ΔmAcc = 3.46 [95% CI 1.67, 4.65], P(both improve) = 0.992.
 
