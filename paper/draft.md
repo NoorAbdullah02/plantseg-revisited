@@ -1,7 +1,7 @@
 # Revisiting the PlantSeg Benchmark: Leakage-Free Evaluation and a Single-Disease Prior for In-the-Wild Multiclass Plant Disease Segmentation
 
 *Draft v0.1 — 2026-10-25. All numbers are taken from files in this repository (results/final, results/tables, results/audit).
-Items marked **[TODO]** depend on runs still in progress (corrected leaderboard) or need author input.*
+Items marked **[TODO]** need author input (all experiments are complete).*
 
 **Authors:** [TODO]  **Target journal:** Computers and Electronics in Agriculture (alternative: Plant Phenomics)
 
@@ -38,7 +38,7 @@ Error analysis shows that the dominant remaining confusion is the same pathogen 
    - **C2 Leakage-free protocol** with pre-declared selection, locked single test run, multi-seed statistics and a
      de-duplicated test score; our reproduction of the published baseline validates it.
    - **C3 Single-disease prior**: an image-level disease head plus single-disease fusion that improves both mIoU and mAcc,
-     transfers to another backbone [TODO: B3 result], and mostly improves disease identity rather than localisation.
+     transfers to another backbone (ConvNeXt-B: +1.89 mIoU, 95% CI excludes 0), and mostly improves disease identity rather than localisation.
    - **C4 Comprehensive analysis**: rare-class and lesion-size stratification, robustness to 8 corruptions, zero-shot
      cross-dataset transfer, per-host analysis, Grad-CAM, and an error decomposition; plus negative results
      (logit adjustment, boundary weighting).
