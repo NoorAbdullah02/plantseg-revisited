@@ -19,6 +19,7 @@
        A4_boundaryweight_s0   tta 47.67 61.22       46.93       60.49      48.44      59.29      659.14
    A5_clshead_sizeweight_s0 plain 44.83 62.09       44.13       61.52      45.00      60.30       47.63
    A5_clshead_sizeweight_s0   tta 45.41 62.80       45.05       62.01      44.06      61.30      659.60
+         B1_segformer_b5_s0 plain 40.22 57.48       38.65       56.24      34.99      52.73       50.90
         B2_convnext_base_s0 plain 43.52 59.85       42.60       58.69      39.64      53.06       41.10
         B2_convnext_base_s0   tta 44.94 61.01       44.29       59.83      42.63      55.69      543.29
 B3_convnext_base_clshead_s0 plain 45.41 61.53       44.14       60.18      44.57      58.41       41.21
@@ -37,6 +38,7 @@ B3_convnext_base_clshead_s0   tta 46.50 62.30       45.28       60.77      45.38
        A4_boundaryweight   tta        1      47.67       NaN      61.22       NaN                  NaN                  NaN        46.24 / 59.97
    A5_clshead_sizeweight plain        1      44.83       NaN      62.09       NaN                  NaN                  NaN        46.24 / 59.97
    A5_clshead_sizeweight   tta        1      45.41       NaN      62.80       NaN                  NaN                  NaN        46.24 / 59.97
+         B1_segformer_b5 plain        1      40.22       NaN      57.48       NaN                  NaN                  NaN        46.24 / 59.97
         B2_convnext_base plain        1      43.52       NaN      59.85       NaN                  NaN                  NaN        46.24 / 59.97
         B2_convnext_base   tta        1      44.94       NaN      61.01       NaN                  NaN                  NaN        46.24 / 59.97
 B3_convnext_base_clshead plain        1      45.41       NaN      61.53       NaN                  NaN                  NaN        46.24 / 59.97

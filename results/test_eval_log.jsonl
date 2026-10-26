@@ -71,3 +71,4 @@
 {"time": "2026-10-26 02:24:22", "ckpts": ["checkpoints/B2_convnext_base_s0/best_single_mAcc.pth"], "ext_cls": null, "fusion": "single", "flip": true, "scales": [0.5, 0.75, 1.0, 1.25, 1.5, 1.75], "mIoU": 0.4494315227989279, "mAcc": 0.610097516873137}
 {"time": "2026-10-26 03:00:08", "ckpts": ["checkpoints/B3_convnext_base_clshead_s0/best_single_mIoU.pth"], "ext_cls": null, "fusion": "single", "flip": false, "scales": [1.0], "mIoU": 0.45405349964341507, "mAcc": 0.6153099280893345}
 {"time": "2026-10-26 03:15:28", "ckpts": ["checkpoints/B3_convnext_base_clshead_s0/best_single_mIoU.pth"], "ext_cls": null, "fusion": "single", "flip": true, "scales": [0.5, 0.75, 1.0, 1.25, 1.5, 1.75], "mIoU": 0.46504999589896623, "mAcc": 0.6230480448319272}
+{"time": "2026-10-26 10:48:51", "ckpts": ["checkpoints/B1_segformer_b5_s0/best_single_mAcc.pth"], "ext_cls": null, "fusion": "single", "flip": false, "scales": [1.0], "mIoU": 0.40222822751944587, "mAcc": 0.5748378983474988}

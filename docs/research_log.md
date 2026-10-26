@@ -95,3 +95,5 @@
 - 2026-10-25 05:54 Locked final stage done (no FAILED). See results/tables/final_summary.txt, paper_tables.md, results/statistics/.
 - 2026-10-26 02:06:58 bench B2_convnext_base_s0: test checkpoint chosen on val = checkpoints/B2_convnext_base_s0/best_single_mAcc.pth
 - 2026-10-26 02:58:01 bench B3_convnext_base_clshead_s0: test checkpoint chosen on val = checkpoints/B3_convnext_base_clshead_s0/best_single_mIoU.pth
+- 2026-10-26 10:46:26 B1 SegFormer-B5: multi-scale TTA OOM on 12 GB (1.75x scale); test checkpoint chosen on val single-scale = checkpoints/B1_segformer_b5_s0/best_single_mAcc.pth; test evaluated plain only.
+- 2026-10-26 10:49:30 Corrected leaderboard (test): SegFormer-B5 40.22/57.48 (pub 26.28/39.57); ConvNeXt-B 43.52/59.85, TTA 44.94/61.01 (pub 40.69/52.72); ConvNeXt-B+head 45.41/61.53, TTA 46.50/62.30. B3 vs B2 no-TTA dmIoU +1.89 [0.17,3.40].

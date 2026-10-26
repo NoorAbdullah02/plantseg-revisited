@@ -94,13 +94,19 @@ Error analysis shows that the dominant remaining confusion is the same pathogen 
 Paired bootstrap, A1 vs A0 (same inference): with TTA ΔmIoU +2.23 [0.34, 3.42], ΔmAcc +3.46 [1.67, 4.65],
 P(both improve) = 0.992; without TTA ΔmIoU +0.24 [−1.32, 2.10] (n.s.), ΔmAcc +1.22 [−0.03, 3.20] (one-sided p = 0.028).
 
-### 6.2 Corrected leaderboard (Table III-b) [TODO: fill from chain_bench]
-| Model | published (P1) | ours, same protocol |
-|---|---:|---:|
-| SegFormer MiT-B5 | 26.28 / 39.57 | [TODO] |
-| UPerNet ConvNeXt-B | 40.69 / 52.72 | [TODO] (val: 44.53 / 59.12) |
-| UPerNet ConvNeXt-B + image head | – | [TODO] |
-| UPerNet ConvNeXt-L | 46.24 / 59.97 | 45.97 / 59.97 (3 seeds) |
+### 6.2 Corrected leaderboard (Table III-b; test; same protocol for every row, single seed unless stated)
+| Model | published (P1) | ours, no TTA | ours, TTA |
+|---|---:|---:|---:|
+| SegFormer MiT-B5 | 26.28 / 39.57 | 40.22 / 57.48 | n/a (OOM on 12 GB at 1.75x scale) |
+| UPerNet ConvNeXt-B | 40.69 / 52.72 | 43.52 / 59.85 | 44.94 / 61.01 |
+| UPerNet ConvNeXt-B + image head (ours) | – | 45.41 / 61.53 | 46.50 / 62.30 |
+| UPerNet ConvNeXt-L | 46.24 / 59.97 | 45.97 / 59.97 (3 seeds) | 46.23 / 60.20 (3 seeds) |
+| UPerNet ConvNeXt-L + image head (ours) | – | 46.62 / 61.03 (3 seeds) | 48.42 / 62.63 (3 seeds) |
+
+Findings: (i) the smaller published baselines were substantially under-trained (SegFormer-B5 +13.9 mIoU, ConvNeXt-B +2.8
+under the same protocol), while the published ConvNeXt-L result is reproduced; (ii) the image-level head transfers to
+ConvNeXt-B (+1.89 mIoU [95% CI 0.17, 3.40], +1.68 mAcc [−0.11, 3.20] without TTA) — with TTA, ConvNeXt-B + head
+(46.50 / 62.30) already exceeds the published ConvNeXt-L.
 
 ### 6.3 Ablation (Table V; test, seed 0)
 | Run | no TTA | TTA |

@@ -70,7 +70,7 @@ Test images with exact/near duplicates in train/val: 230 / 1,561 (results/audit/
 | **Proposed (A1), no TTA** [ours-test] | 46.21 | 61.58 | 45.27 | 60.92 | 48 |
 | **Proposed (A1) + TTA** [ours-test] | 48.76 | 63.97 | 47.98 | 63.06 | 659 |
 | Ensemble (val-selected) [ours-test] | 49.19 | 62.87 | 48.29 | 62.21 | 2499 |
-| SegFormer MiT-B5, our protocol, no TTA [ours-test] (published 26.28/39.57) | not available | | | | |
+| SegFormer MiT-B5, our protocol, no TTA [ours-test] (published 26.28/39.57) | 40.22 | 57.48 | 38.65 | 56.24 | 51 |
 | UPerNet ConvNeXt-B, our protocol, no TTA [ours-test] (published 40.69/52.72) | 43.52 | 59.85 | 42.60 | 58.69 | 41 |
 | ConvNeXt-B + image head (A1 on another backbone), no TTA [ours-test] | 45.41 | 61.53 | 44.14 | 60.18 | 41 |
 | UPerNet ConvNeXt-B + TTA [ours-test] | 44.94 | 61.01 | 44.29 | 59.83 | 543 |
@@ -103,6 +103,7 @@ Test images with exact/near duplicates in train/val: 230 / 1,561 (results/audit/
 | A4_boundaryweight        | tta    |         1 |       47.67 |     nan    |       61.22 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
 | A5_clshead_sizeweight    | plain  |         1 |       44.83 |     nan    |       62.09 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
 | A5_clshead_sizeweight    | tta    |         1 |       45.41 |     nan    |       62.8  |     nan    |                nan    |                nan    | 46.24 / 59.97          |
+| B1_segformer_b5          | plain  |         1 |       40.22 |     nan    |       57.48 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
 | B2_convnext_base         | plain  |         1 |       43.52 |     nan    |       59.85 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
 | B2_convnext_base         | tta    |         1 |       44.94 |     nan    |       61.01 |     nan    |                nan    |                nan    | 46.24 / 59.97          |
 | B3_convnext_base_clshead | plain  |         1 |       45.41 |     nan    |       61.53 |     nan    |                nan    |                nan    | 46.24 / 59.97          |

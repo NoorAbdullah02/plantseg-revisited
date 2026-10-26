@@ -1,0 +1,23 @@
+{
+  "a": "results/final/test/B2_convnext_base_s0_plain",
+  "b": "results/final/test/B3_convnext_base_clshead_s0_plain",
+  "n_images": 1561,
+  "n_boot": 2000,
+  "mIoU_a": 0.4351860342689891,
+  "mIoU_b": 0.45405349964341507,
+  "mAcc_a": 0.598494563128603,
+  "mAcc_b": 0.6153099280893345,
+  "d_mIoU": 0.018867465374425962,
+  "d_mAcc": 0.016815364960731438,
+  "d_mIoU_ci95": [
+    0.0016745164380570457,
+    0.03396964179851747
+  ],
+  "d_mAcc_ci95": [
+    -0.0011297463324056482,
+    0.03200336181990345
+  ],
+  "p_one_sided_mIoU": 0.015,
+  "p_one_sided_mAcc": 0.03,
+  "p_both_improve": 0.9635
+}
