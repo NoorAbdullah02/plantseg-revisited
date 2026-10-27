@@ -676,14 +676,14 @@ the baseline fairly uniformly; we found no host or source for which the proposed
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.95\textwidth]{figures_png/fig_per_host.png}
+  \includegraphics[width=0.78\textwidth]{figures_png/fig_per_host.png}
   \caption{Mean class IoU by plant host, baseline vs.\ proposed model, test set, sorted by baseline IoU.}
   \label{fig:per-host}
 \end{figure}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.75\textwidth]{figures_png/fig_image_source.png}
+  \includegraphics[width=0.60\textwidth]{figures_png/fig_image_source.png}
   \caption{Test-set images grouped by the source tag recorded in the PlantSeg filename. We use this grouping only
   to check for a systematic source effect (Section~\ref{sec:analysis}); it is not a claim about image quality or
   licensing, which PlantSeg's own metadata records separately.}
@@ -696,7 +696,7 @@ predictions: the attribution concentrates on the lesion itself rather than on ba
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.54\textwidth]{figures_png/A1_test_success_cases.png}
+  \includegraphics[width=0.36\textwidth]{figures_png/A1_test_success_cases.png}
   \caption{Image, ground truth, prediction, Seg-Grad-CAM attribution, and pixel-level error map for successful
   test predictions. Error map: green, correctly labelled lesion; red, missed lesion; blue, false lesion; orange,
   lesion found but wrong disease.}
@@ -711,7 +711,7 @@ the localisation-is-fine, identity-is-hard pattern of Section~\ref{sec:analysis}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.50\textwidth]{figures_png/A1_test_failure_cases.png}
+  \includegraphics[width=0.44\textwidth]{figures_png/A1_test_failure_cases.png}
   \caption{The same visualisation for the lowest-IoU test predictions.}
   \label{fig:failure}
 \end{figure}
@@ -726,7 +726,7 @@ backbone and head configuration, so whatever accounts for the discrepancy, it ca
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.85\textwidth]{figures_png/fig_efficiency.png}
+  \includegraphics[width=0.48\textwidth]{figures_png/fig_efficiency.png}
   \caption{Test mIoU against per-image inference latency (log scale), marker area proportional to parameter count.}
   \label{fig:efficiency}
 \end{figure}
