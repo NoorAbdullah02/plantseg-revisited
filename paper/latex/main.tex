@@ -691,16 +691,8 @@ the baseline fairly uniformly; we found no host or source for which the proposed
 \end{figure}
 
 \subsection{Qualitative examples and efficiency}
-Fig.~\ref{fig:success} and Fig.~\ref{fig:failure} show Seg-Grad-CAM~\citep{vinogradova2020seggradcam} attributions
-for successful and failing test predictions. In successful cases the attribution concentrates on the lesion itself
-rather than on background context; in failures, the attribution often still falls on plant tissue but on the wrong
-part of the leaf or on a healthy region near a true lesion, consistent with the localisation-is-fine,
-identity-is-hard pattern of Section~\ref{sec:analysis}. The full model has 235\,M parameters and costs 786\,GFLOPs
-at 512$\times$512 resolution; single-scale inference takes 48\,ms per image and the full test-time-augmented
-pipeline 659\,ms on a single RTX~5070 GPU in bfloat16 (Fig.~\ref{fig:efficiency}). We note that the original
-PlantSeg paper reports ConvNeXt-L at 121\,M parameters, well under half our count for what should be the same
-architecture; our baseline and proposed model use an identical backbone and head configuration, so whatever
-accounts for the discrepancy, it cannot explain the gain we report.
+Fig.~\ref{fig:success} shows Seg-Grad-CAM~\citep{vinogradova2020seggradcam} attributions for successful test
+predictions: the attribution concentrates on the lesion itself rather than on background context.
 
 \begin{figure}[htbp]
   \centering
@@ -711,12 +703,26 @@ accounts for the discrepancy, it cannot explain the gain we report.
   \label{fig:success}
 \end{figure}
 
+\FloatBarrier
+
+Fig.~\ref{fig:failure} shows the same visualisation for the lowest-IoU predictions. Here the attribution often still
+falls on plant tissue, but on the wrong part of the leaf or on a healthy region near a true lesion, consistent with
+the localisation-is-fine, identity-is-hard pattern of Section~\ref{sec:analysis}.
+
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.68\textwidth]{figures_png/A1_test_failure_cases.png}
   \caption{The same visualisation for the lowest-IoU test predictions.}
   \label{fig:failure}
 \end{figure}
+
+\FloatBarrier
+
+The full model has 235\,M parameters and costs 786\,GFLOPs at 512$\times$512 resolution; single-scale inference
+takes 48\,ms per image and the full test-time-augmented pipeline 659\,ms on a single RTX~5070 GPU in bfloat16
+(Fig.~\ref{fig:efficiency}). We note that the original PlantSeg paper reports ConvNeXt-L at 121\,M parameters, well
+under half our count for what should be the same architecture; our baseline and proposed model use an identical
+backbone and head configuration, so whatever accounts for the discrepancy, it cannot explain the gain we report.
 
 \begin{figure}[htbp]
   \centering
