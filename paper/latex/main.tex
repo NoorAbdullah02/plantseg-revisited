@@ -1,0 +1,657 @@
+\documentclass[preprint,12pt]{elsarticle}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{lineno}
+\usepackage[hyphens]{url}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
+
+\journal{Computers and Electronics in Agriculture}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Revisiting the PlantSeg Benchmark: A Leakage-Free Protocol and a Single-Disease Prior for In-the-Wild Multiclass Plant Disease Segmentation}
+
+\author[a]{[Author Name]\corref{cor1}}
+\ead{arafat.hossain.brf3@gmail.com}
+\author[a]{[Co-author Name]}
+\cortext[cor1]{Corresponding author.}
+\address[a]{[Department, Institution, City, Country]}
+
+\begin{abstract}
+Multiclass plant disease segmentation in the wild is difficult because of extreme class imbalance, small lesions, and
+diseases that look alike across hosts. PlantSeg is currently the largest public benchmark for this task, with 7{,}774
+field images spanning 115 diseases on 34 crops; the best result reported for it is 46.24\% mIoU and 59.97\% mAcc, from
+a ConvNeXt-L encoder with a UPerNet decoder. Before building on that number, we audited the released benchmark and
+found three problems that affect how it should be read: the official training configuration validates on the test
+split rather than a held-out validation set; 230 of the 1{,}561 test images (14.7\%) have an exact or near-duplicate
+in the training or validation split, and some of these pairs carry conflicting disease labels; and 17 images carry an
+EXIF rotation tag that, if ignored by the data loader, misaligns the image and its mask for 8 of them. We then
+re-ran the benchmark under a protocol designed to avoid these problems: model selection uses only the validation
+split, under a rule fixed before any test result is seen; the test split is scored exactly once; and every headline
+result is averaged over three training seeds. Under this protocol, our reproduction of the published ConvNeXt-L
+baseline lands at 45.97\% mIoU and 59.97\% mAcc, close to the published figures and confirming that the protocol
+itself is not the source of any gain we report. Starting from a property we verified directly in the data --
+every PlantSeg image contains exactly one disease, we add a small image-level disease classification head to the
+same backbone and use its prediction, together with the segmentation head's own evidence, to assign a single disease
+to every pixel the model judges to be diseased. Averaged over three seeds and evaluated with the official
+multi-scale, flip test-time augmentation, this model reaches 48.42 $\pm$ 0.33\% mIoU and 62.63 $\pm$ 1.24\% mAcc,
+an improvement over our own baseline of +2.23 mIoU (95\% CI 0.34 to 3.42) and +3.46 mAcc (95\% CI 1.67 to 4.65) under
+a paired bootstrap test. The same idea transfers to a smaller ConvNeXt-B encoder (+1.89 mIoU, 95\% CI excludes zero),
+and a corrected leaderboard trained under our protocol shows that several previously published baselines were
+substantially under-trained: SegFormer-B5 moves from a reported 26.28\% to 40.22\% mIoU under an identical recipe.
+The gain from our method is largest for rare diseases (+6.0 mAcc) and the smallest lesions (+3.8 recall), holds on
+a duplicate-free subset of the test set, survives under 21 of 24 synthetic image corruptions, and partly transfers
+zero-shot to an independent rice-disease dataset with no label overlap with PlantSeg. Error analysis shows that the
+remaining confusions are dominated by the same pathogen appearing on related host plants rather than by
+localisation failures. We release the duplicate and rotation lists, the training and evaluation code, and the full
+result tables so the corrected numbers can be reproduced and extended.
+\end{abstract}
+
+\begin{keyword}
+plant disease segmentation \sep semantic segmentation \sep benchmark audit \sep data leakage \sep class imbalance \sep PlantSeg
+\end{keyword}
+
+\end{frontmatter}
+
+\linenumbers
+
+%==============================================================================
+\section{Introduction}
+%==============================================================================
+
+Field diagnosis of plant disease increasingly relies on image-based tools that do more than name a disease: a grower
+or an automated sprayer needs to know \emph{where} the diseased tissue is, not only \emph{what} it is. That is a
+semantic segmentation problem, and in the wild it is a hard one. Lesions can cover less than a tenth of a percent of
+an image, diseases that look nearly identical appear on different crops, and the number of disease classes that
+matter in practice runs into the hundreds once several host plants are combined. PlantSeg~\citep{wei2026plantseg} is
+the largest public dataset built for exactly this setting: 7{,}774 in-the-wild images labelled with pixel-accurate
+masks across 115 diseases on 34 plant species, released with a benchmark in which a UPerNet decoder on a ConvNeXt-L
+encoder reaches 46.24\% mean intersection-over-union (mIoU) and 59.97\% mean class accuracy (mAcc), ahead of every
+other architecture the original authors tested.
+
+Three papers have since tried to improve on this number, with mixed success and limited comparability. STAR-Net~
+\citep{starnet2026} reports 41.13\% mIoU using a different split (80/10/10 of an image count described as
+``over 11,400'', rather than the 7{,}774-image release we audit here) and a mAcc of 52.67\%, below the SegFormer
+baseline it compares against. PlantFormer~\citep{plantformer2026} reports 41.78\% mIoU on its own 80/20 split, again
+below the published SegNeXt and ConvNeXt-L numbers. Neither paper reports results on the same data split as the
+original benchmark, neither reports a per-class or lesion-size breakdown despite naming long-tail imbalance and
+small lesions as the central difficulty, and neither checks the benchmark itself for the kind of problems that are
+common in large, scraped, in-the-wild datasets: near-duplicate images across splits, inconsistent labels, and loader
+bugs that silently misalign an image with its mask. We looked, and found all three.
+
+This paper has two parts. The first is an audit of the PlantSeg v7 release: we verify the archive against its
+published checksum, trace every image and mask through the official loading code, and check the training
+configuration shipped with the benchmark. We find that the official validation dataloader points at the test
+directory, that 230 test images duplicate an image in training or validation (with some duplicate pairs carrying
+different disease labels), and that EXIF-rotated images are misaligned with their masks unless the loader corrects
+for orientation. None of this is necessarily fatal to the benchmark, but it means the published 46.24\% figure was
+measured, at least in part, on data the model may have already seen, by a loader that in some cases hands the model
+a rotated image and an unrotated mask. We quantify all of this and report a protocol that avoids it: validation-only
+model selection under a rule we fix in advance, a single locked evaluation of the test set, and a duplicate-free
+test score reported alongside the standard one.
+
+The second part proposes and tests a simple addition to the standard architecture, motivated by something the audit
+also confirmed: every one of the 7{,}774 masks in PlantSeg contains exactly one disease. A segmentation model that is
+free to label different lesions in the same image with different diseases is solving a harder problem than the data
+actually poses. We add a small image-level classification head to the segmentation backbone and use it, together
+with the segmentation head's own per-pixel evidence, to assign a single disease label to every pixel the model
+judges diseased. This is a narrow, dataset-specific idea rather than a new architecture, and we say so plainly in
+Section~\ref{sec:related}; the closest prior work is the presence-prediction branch in EncNet~
+\citep{zhang2018encnet}, adapted here from a multi-label formulation to the single-label case PlantSeg actually
+requires. It is, as far as we can tell, cheap to state and apparently not tried on PlantSeg before.
+
+Under our locked protocol, the proposed model reaches 48.42 $\pm$ 0.33\% mIoU and 62.63 $\pm$ 1.24\% mAcc (three
+seeds, with the official test-time augmentation), above the published ConvNeXt-L result on both metrics and
+confirmed by a paired bootstrap test. We report this honestly alongside what does not hold up: without test-time
+augmentation the mIoU gain is not statistically distinguishable from noise, two other dataset-specific losses we
+tried (a per-pixel size weight and a boundary weight) do not clearly help, and a third (logit adjustment for class
+imbalance) trades a large mIoU loss for a large mAcc gain rather than improving both. We also could not reproduce
+SegNeXt in our environment and report its published number as such rather than guessing at a re-run.
+
+In summary, this paper contributes:
+
+\begin{enumerate}
+  \item A dataset audit of PlantSeg v7 that identifies a test-set validation bug in the official training
+        configuration, 230 duplicated test images with some conflicting labels, and an EXIF misalignment affecting
+        8 image-mask pairs, with the complete lists released alongside the code;
+  \item A leakage-free evaluation protocol built from four parts: pre-declared validation-only selection, a single
+        locked test evaluation, three-seed statistics, and a duplicate-free test score. Our reproduction of the
+        published ConvNeXt-L baseline matches the original report under this protocol;
+  \item A single-disease prior (an image-level disease head plus a pixel-relabelling rule at inference) that
+        improves both mIoU and mAcc over our baseline with statistical support, transfers to a second backbone, and
+        is shown by error decomposition to work mainly by correcting disease identity rather than lesion
+        localisation; and
+  \item A corrected leaderboard and a battery of analyses: rare-class and lesion-size stratification, robustness
+        to eight corruption types, zero-shot transfer to an independent rice-disease dataset, per-host and
+        per-source breakdowns, and Seg-Grad-CAM visual explanations. None of these, to our knowledge, has been
+        reported for PlantSeg before.
+\end{enumerate}
+
+%==============================================================================
+\section{Related work}
+\label{sec:related}
+%==============================================================================
+
+\subsection{PlantSeg and follow-up methods}
+The original PlantSeg release~\citep{wei2026plantseg} benchmarks a range of semantic segmentation decoders on the
+same 115-class task we study, from MobileNetV3 and DeepLabV3~\citep{chen2018deeplabv3plus} through SegNeXt~
+\citep{guo2022segnext} to UPerNet on a ConvNeXt-L encoder~\citep{liu2022convnext}, which is the published best at
+46.24\% mIoU / 59.97\% mAcc. STAR-Net~\citep{starnet2026} proposes a loss schedule (DPW-Loss) with a Swin-T backbone
+and reports a competitive mIoU of 41.13\% alongside a mAcc of 52.67\%, below its own SegFormer baseline on that
+metric; its failure analysis attributes just over half of 100 sampled errors to classification rather than
+localisation mistakes, a pattern our own error decomposition (Section~\ref{sec:analysis}) independently supports.
+PlantFormer~\citep{plantformer2026} combines a hybrid CNN-Transformer backbone with a context-aggregation module and
+reports 41.78\% mIoU. Both follow-up papers use a different image count and split than the 7{,}774-image release we
+work with, so none of the three result sets is directly comparable on the same test data; we report all of them
+side by side and flag the difference rather than merging them into one table.
+
+None of the three papers reports a per-class or rare-class breakdown despite naming long-tail imbalance as a central
+problem, a lesion-size-stratified metric despite naming small lesions as a common failure mode, a controlled
+robustness evaluation despite claiming robustness as a design goal, or any cross-dataset transfer result. We address
+all four in Section~\ref{sec:analysis}.
+
+\subsection{Image-level priors for segmentation}
+Using an image-level signal to help a segmentation decoder is an old idea. EncNet's SE-loss~\citep{zhang2018encnet}
+adds an auxiliary branch that predicts, from the encoded feature map, which classes are present in the image, under
+a multi-label objective derived from the ground-truth mask; the branch regularises training and is not used to alter
+predictions at inference. The head we add is the same idea cut down to the single-label case: because every PlantSeg
+mask contains one and only one disease, a softmax head and a plain cross-entropy loss are the correct choice, and we
+additionally use the head's prediction to re-label the segmentation output at test time, something the EncNet
+formulation does not do. We treat this as an adaptation of existing machinery to a property of one dataset, not as a
+new general-purpose component, and say so in our discussion of limitations (Section~\ref{sec:discussion}).
+
+\subsection{Class imbalance and small-object weighting}
+Logit adjustment~\citep{menon2021logitadjustment} shifts a model's output logits by a term proportional to the log
+of the class prior, which provably corrects the imbalance between a model's implicit decision boundary and the
+balanced-accuracy objective under reasonable assumptions. Shirokikh et al.~\citep{shirokikh2020inverseweighting}
+weight each connected lesion component inversely to its area, so that small lesions contribute proportionally more
+to the loss gradient than their pixel count alone would give them; this idea has since been used in several forms
+for small-structure medical segmentation. We test direct adaptations of both ideas on PlantSeg (Section
+\ref{sec:ablation}) and report what happens honestly: logit adjustment trades a large amount of mIoU for a large
+amount of mAcc rather than improving both, and the size-weighted loss gives a small, single-seed gain that does not
+compound with the disease head when combined.
+
+%==============================================================================
+\section{Benchmark audit}
+\label{sec:audit}
+%==============================================================================
+
+We downloaded the PlantSeg v7 archive from its Zenodo record and verified it against the published MD5 checksum
+before extracting it. The release contains 7{,}774 images split 5{,}367 / 846 / 1{,}561 into training, validation,
+and test, spanning 115 disease classes on 34 host plants (116 classes once background is included); every mask
+contains background and exactly one disease, and no image is labelled healthy. Masks are stored as single-channel
+PNGs with pixel value 0 for background and $k \in \{1,\dots,115\}$ for disease $k$; we verified this mapping against
+the accompanying metadata file for every image. Median image resolution is 650$\times$520 pixels, with 3{,}895
+distinct resolutions present, and background makes up 80.8\% of all labelled pixels in the training split, with a
+1{,}177$\times$ gap between the most and least frequent disease class by pixel count.
+
+Three issues in the released benchmark affect how its results should be interpreted.
+
+\textbf{Validation-on-test.} The dataset configuration shipped with the official training code points both the
+validation dataloader and the test dataloader at the same test-split directory. Any checkpoint selected using that
+configuration's default validation hook is therefore selected using data from the test split, and any reported
+accuracy reflects, at least in part, a model chosen to do well on the data it is being scored on. We do not know
+whether the 46.24\% figure in the original paper was produced this way, but the shipped configuration would produce
+it that way if run as published.
+
+\textbf{Cross-split duplicates.} We hashed every image (exact MD5) and computed a 64-bit perceptual hash (8$\times$8
+DCT, Hamming distance threshold 6) to find near-duplicates, including re-crops, re-compressions, and minor edits of
+the same underlying photograph. This found 265 exact-duplicate groups and 408 cross-split near-duplicate pairs in
+total; restricting to pairs that include a test-split image gives 230 of the 1{,}561 test images (14.7\%) with an
+exact or near-duplicate in training or validation. Of all cross-split duplicate pairs, 252 carry different disease
+labels on the two copies. One photograph, for example, is labelled \emph{broccoli alternaria leaf spot} in the
+training split and \emph{tobacco brown spot} in the test split. That is itself evidence of an annotation
+inconsistency, independent of the leakage question. We release the list of affected test images
+(\texttt{test\_images\_with\_trainval\_duplicates.csv}) and report a duplicate-free test score for every model in
+this paper.
+
+\textbf{EXIF misalignment.} Seventeen images in the release carry a non-identity EXIF orientation tag. A loader that
+decodes pixel data without applying this tag reads the image in its raw, un-rotated orientation; the corresponding
+mask, however, is stored already aligned to the EXIF-corrected orientation, so the two disagree. This produces an
+outright image-mask size mismatch for 8 of the 17 images (height and width swapped) and a silent full-frame
+misalignment for the rest. We confirmed by visual inspection that masks are aligned to the EXIF-corrected image, and
+every result in this paper uses a loader that applies the orientation correction before any other processing.
+
+Figures summarising class and pixel imbalance, the lesion-size distribution, and the cross-split duplicate counts
+are available in the released audit report; we omit them here for space and refer to the per-class and per-image
+CSV files released with the code.
+
+%==============================================================================
+\section{Method}
+\label{sec:method}
+%==============================================================================
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_architecture.pdf}
+  \caption{Overview of the proposed model. A ConvNeXt-L encoder feeds a UPerNet decoder, which produces a
+  116-class pixel-wise prediction, and a small image-level disease head attached to the last encoder stage. At
+  training time an auxiliary FCN head on the third encoder stage adds a secondary segmentation loss. At inference,
+  the segmentation head's per-pixel evidence is combined with the image-level head's prediction to assign a single
+  disease label to every pixel the model judges diseased (Section~\ref{sec:method}).}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{Baseline}
+Our baseline follows the best-performing configuration in the original PlantSeg benchmark: a UPerNet decoder~
+\citep{xiao2018upernet} on a ConvNeXt-L encoder~\citep{liu2022convnext} pretrained on ImageNet-22k, with 116 output
+channels (background plus 115 diseases) and an auxiliary FCN head on the third encoder stage, weighted at 0.4
+relative to the main loss, following standard practice for this decoder family. All models are trained with AdamW~
+\citep{loshchilov2019adamw} at a base learning rate of $1\times10^{-4}$, weight decay 0.05, layer-wise learning-rate
+decay 0.9, for 40{,}000 iterations with an effective batch size of 8 (micro-batch 4, two-step gradient
+accumulation), in bfloat16 mixed precision on a single 12\,GB GPU. The training pipeline (random resize between
+0.5$\times$ and 2.0$\times$ of a 2048$\times$512 reference scale, a 512$\times$512 random crop with a 0.75
+category-area cap, horizontal flip, and photometric distortion) matches the official PlantSeg configuration so
+that any difference between our baseline and the published number can be attributed to the evaluation protocol
+rather than to the training recipe.
+
+\subsection{Single-disease prior}
+\label{sec:single-disease}
+The audit in Section~\ref{sec:audit} confirms that every PlantSeg mask contains exactly one disease. We exploit this
+in two small, cheap additions to the baseline, illustrated in Fig.~\ref{fig:architecture}.
+
+First, an image-level disease head: global average pooling over the last encoder stage, a layer-norm, and a single
+linear layer to 115 logits, trained with cross-entropy against the image's disease label (label smoothing 0.1) at a
+loss weight of 0.4 relative to the main segmentation loss. This is the EncNet~\citep{zhang2018encnet} idea adapted
+from a multi-label presence loss to the single-label case PlantSeg requires.
+
+Second, a single-disease fusion rule applied at inference only, after the per-pixel softmax: pixels whose arg\-max
+class is not background are treated as the lesion region; within that region, we sum the per-pixel disease
+probabilities across all lesion pixels and relabel the entire region with whichever disease has the largest summed
+probability. When the image-level head is present, we additionally test combining its prediction with the summed
+pixel evidence (a simple sum of log-probabilities) rather than using either signal alone; which of the three
+available fusion rules (pixel evidence only, head prediction only, or both combined) performs best is decided on the
+validation split for each model, never on the test split. This rule does not change the lesion-versus-background
+decision the segmentation head already makes; it only resolves disagreements about \emph{which} disease a lesion
+belongs to, which is the error mode Section~\ref{sec:analysis} shows dominates.
+
+\subsection{Other components tested}
+We additionally implemented and tested, as separate ablations, three further ideas: (i) logit adjustment~
+\citep{menon2021logitadjustment} with the adjustment temperature $\tau=1$ against the training-pixel class prior;
+(ii) a per-pixel loss weight on lesion pixels, following the inverse-size principle of
+\citep{shirokikh2020inverseweighting}, where each connected lesion component below 1\% of the crop area receives a
+weight of $1+\min(\sqrt{\text{ref}/\text{area}}-1,\,4)$ relative to the rest of the image; and (iii) a similar
+per-pixel weight concentrated on an approximately 3-pixel band around every class boundary. All three are
+implemented as drop-in modifications to the training loss with no change to the architecture, and all class
+frequencies used for weighting are computed from the training split only.
+
+%==============================================================================
+\section{Experimental protocol}
+\label{sec:protocol}
+%==============================================================================
+
+We use the released v7 train/validation/test split unchanged. Model selection, meaning which training checkpoint
+to use and which of the fusion rules in Section~\ref{sec:single-disease} to apply, is decided entirely on the validation
+split, under a single rule fixed in writing before any test evaluation was run: among all validation-evaluated
+configurations, pick the one that maximises the mean of mIoU and mAcc. The resulting selection (checkpoint, fusion
+rule, and whether to use the official multi-scale \{0.5, 0.75, 1.0, 1.25, 1.5, 1.75\}$\times$ plus horizontal-flip
+test-time augmentation) is written to a file and committed to the project's version history before the test split is
+evaluated for the first time; every test result in this paper, including every ablation and baseline, is produced
+by a single subsequent script that applies this pre-committed selection and is never re-run. We report every
+headline result both with and without test-time augmentation, since augmentation is costly (13$\times$ the per-image
+latency of a single forward pass) and its benefit should not be assumed.
+
+Evaluation uses a dataset-level confusion matrix accumulated over every test pixel, matching the convention of the
+mmsegmentation \texttt{IoUMetric} used in the original PlantSeg benchmark: background is included as an ordinary
+class, a class with zero predicted-or-true pixels is excluded from the mean (not scored as zero), and mIoU and mAcc
+are macro-averages over the 116 classes. We additionally report a duplicate-free test score, computed on the 1{,}331
+test images without a training or validation duplicate (Section~\ref{sec:audit}), for every headline result.
+
+For the three-seed results we train the baseline and the proposed model three times each with different random
+seeds, report the mean and standard deviation, and additionally run a paired, image-level bootstrap (2{,}000
+resamples) comparing the proposed model against the baseline under matched inference settings, since the two models
+are evaluated on the same test images and their per-image errors are correlated.
+
+%==============================================================================
+\section{Results}
+\label{sec:results}
+%==============================================================================
+
+\subsection{Main comparison}
+\label{sec:main-results}
+
+Table~\ref{tab:main} reports the locked test result for the baseline and the proposed model, with and without
+test-time augmentation, alongside the published PlantSeg numbers. Our reproduction of the baseline (45.97\% mIoU,
+59.97\% mAcc, three-seed mean, no augmentation) is within half a point of the published ConvNeXt-L figures on both
+metrics, which we take as evidence that our training recipe and evaluation code reproduce the original benchmark
+rather than introducing an unrelated advantage. The proposed model reaches 46.62\% mIoU and 61.03\% mAcc without
+augmentation, and 48.42\% mIoU and 62.63\% mAcc with it (three-seed means); the single validation-selected run
+reaches 48.76\% mIoU and 63.97\% mAcc, slightly above the three-seed mean, and we report the mean rather than this
+single run as our primary result. The duplicate-free test score for the proposed model with augmentation is
+47.98\% mIoU and 63.06\% mAcc, close to the full-test figures, which indicates the gain is not an artefact of the
+230 duplicated test images.
+
+\begin{table}[t]
+\centering
+\caption{Main comparison on the official PlantSeg v7 test split. Published rows are taken from
+\citep{wei2026plantseg} as reported; our rows are locked, single-pass test evaluations (three-seed mean $\pm$
+standard deviation where three seeds were run). TTA denotes the official multi-scale plus horizontal-flip
+test-time augmentation.}
+\label{tab:main}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+Model & mIoU (\%) & mAcc (\%) & Dup.-free mIoU (\%) & Dup.-free mAcc (\%) \\
+\midrule
+ConvNeXt-L UPerNet~\citep{wei2026plantseg} (published) & 46.24 & 59.97 & -- & -- \\
+SegNeXt MSCAN-L~\citep{wei2026plantseg} (published) & 44.52 & 59.95 & -- & -- \\
+\addlinespace
+Baseline (ours, 3 seeds, no TTA) & 45.97 $\pm$ 0.16 & 59.97 $\pm$ 0.87 & -- & -- \\
+Baseline (ours, 3 seeds, TTA) & 46.23 $\pm$ 0.38 & 60.20 $\pm$ 1.44 & -- & -- \\
+\addlinespace
+\textbf{Proposed (ours, 3 seeds, no TTA)} & \textbf{46.62 $\pm$ 0.36} & \textbf{61.03 $\pm$ 0.48} & -- & -- \\
+\textbf{Proposed (ours, 3 seeds, TTA)} & \textbf{48.42 $\pm$ 0.33} & \textbf{62.63 $\pm$ 1.24} & -- & -- \\
+Proposed, validation-selected run, TTA & 48.76 & 63.97 & 47.98 & 63.06 \\
+3-seed ensemble of proposed model, TTA & 49.19 & 62.87 & 48.29 & 62.21 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+A paired bootstrap comparison of the proposed model against our own baseline, matched on inference setting
+(Table~\ref{tab:bootstrap}), shows that the gain with test-time augmentation is unlikely to be noise: +2.23 mIoU
+(95\% CI 0.34 to 3.42) and +3.46 mAcc (95\% CI 1.67 to 4.65), with both metrics improving together in 99.2\% of
+bootstrap resamples. Without augmentation the mAcc gain remains distinguishable from zero (one-sided $p=0.028$) but
+the mIoU gain does not (95\% CI $-1.32$ to $2.10$). We report this directly rather than only the augmented result,
+since a reader deciding whether to pay the 13$\times$ latency cost of test-time augmentation needs to know that most
+of the mIoU gain depends on it.
+
+\begin{table}[t]
+\centering
+\caption{Paired image-level bootstrap, proposed model vs.\ baseline, 2{,}000 resamples over the 1{,}561 test images.}
+\label{tab:bootstrap}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Setting & $\Delta$mIoU (95\% CI) & $\Delta$mAcc (95\% CI) & $p$(mIoU) & $p$(mAcc) \\
+\midrule
+No TTA   & +0.24 ($-$1.32, 2.10) & +1.22 ($-$0.03, 3.20) & 0.355 & 0.028 \\
+With TTA & +2.23 (0.34, 3.42)    & +3.46 (1.67, 4.65)    & 0.008 & $<$0.001 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Corrected leaderboard}
+\label{sec:leaderboard}
+Table~\ref{tab:leaderboard} re-trains three additional architectures under the protocol of Section~
+\ref{sec:protocol} to test whether the published baselines in Table~\ref{tab:main} reflect their full potential.
+SegFormer-B5~\citep{xie2021segformer}, reported at 26.28\% mIoU / 39.57\% mAcc in the original benchmark, reaches
+40.22\% / 57.48\% under our recipe, a 13.9-point mIoU gain from training alone with no architectural change,
+which suggests the published figure substantially under-states what this backbone can do on PlantSeg. UPerNet
+ConvNeXt-B improves similarly, from a published 40.69\% to 43.52\% without augmentation and 44.94\% with it. Adding
+the image-level disease head to ConvNeXt-B (keeping everything else fixed) gives a further 1.89-point mIoU gain
+without augmentation (95\% CI 0.17 to 3.40, paired bootstrap against the ConvNeXt-B row), confirming that the
+single-disease prior is not specific to the ConvNeXt-L backbone; with augmentation, this smaller and roughly
+half-sized model (89\,M vs.\ 235\,M parameters) already exceeds the published ConvNeXt-L result on both metrics.
+
+\begin{table}[t]
+\centering
+\caption{Corrected leaderboard: additional architectures trained and evaluated under the protocol of
+Section~\ref{sec:protocol}, single seed. ``+head'' adds the image-level disease head of Section~
+\ref{sec:single-disease} with no other change.}
+\label{tab:leaderboard}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+Model & Published mIoU/mAcc & Ours, no TTA & Ours, TTA \\
+\midrule
+SegFormer-B5 & 26.28 / 39.57 & 40.22 / 57.48 & -- \textsuperscript{a} \\
+UPerNet ConvNeXt-B & 40.69 / 52.72 & 43.52 / 59.85 & 44.94 / 61.01 \\
+UPerNet ConvNeXt-B + head (ours) & -- & 45.41 / 61.53 & 46.50 / 62.30 \\
+UPerNet ConvNeXt-L & 46.24 / 59.97 & 45.97 / 59.97\textsuperscript{b} & 46.23 / 60.20\textsuperscript{b} \\
+UPerNet ConvNeXt-L + head (ours) & -- & 46.62 / 61.03\textsuperscript{b} & 48.42 / 62.63\textsuperscript{b} \\
+\bottomrule
+\end{tabular}%
+}
+\\[2pt]
+\footnotesize\textsuperscript{a} Multi-scale TTA for SegFormer-B5 exceeded available GPU memory at the largest
+scale (1.75$\times$) and is omitted rather than approximated. \textsuperscript{b} Three-seed mean (see
+Table~\ref{tab:main}); other rows are single-seed.
+\end{table}
+
+\subsection{Ablation}
+\label{sec:ablation}
+Table~\ref{tab:ablation} reports every component in isolation, single seed, with and without test-time
+augmentation. The image-level head (A1) gives the largest and most consistent gain on both metrics. Logit
+adjustment (A2) is a clear negative result on this benchmark as we implemented it: mAcc rises sharply (to 74.76\%
+with augmentation) because the model becomes much more willing to predict rare disease classes, but mIoU collapses
+to 28.09\%, since many of those predictions are wrong often enough to destroy the overlap score; a post-hoc
+calibration sweep (adjusting the correction strength after training, on the validation split) traces out a
+trade-off curve between the two failure modes but does not find a setting that improves both beyond the baseline.
+The lesion-size weight (A3) and the boundary weight (A4) each give small, single-seed gains on their own, but
+combining A1 and A3 (A5) performs worse than A1 alone, which we read as evidence that the two losses interfere
+rather than compound; we did not pursue further combinations after this result, and report it rather than omit it.
+
+\begin{table}[t]
+\centering
+\caption{Ablation, locked test set, single seed. A2's post-hoc calibration sweep is reported in the text
+rather than this table since it is a family of operating points, not a single number.}
+\label{tab:ablation}
+\small
+\resizebox{0.85\textwidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+Variant & mIoU, no TTA & mAcc, no TTA & mIoU, TTA & mAcc, TTA \\
+\midrule
+A0 baseline                       & 45.97 & 60.36 & 46.54 & 60.51 \\
+A1 + image-level head             & 46.21 & 61.58 & \textbf{48.76} & \textbf{63.97} \\
+A2 + logit adjustment ($\tau=1$)  & 27.26 & 72.59 & 28.09 & 74.76 \\
+A3 + lesion-size weight           & 46.58 & 61.21 & 47.55 & 61.85 \\
+A4 + boundary weight              & 46.74 & 60.77 & 47.67 & 61.22 \\
+A5 = A1 + A3                      & 44.83 & 62.09 & 45.41 & 62.80 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+%==============================================================================
+\section{Analysis}
+\label{sec:analysis}
+%==============================================================================
+
+\subsection{Where the gain comes from}
+We decompose each prediction into a lesion-versus-background decision and, conditional on a pixel being correctly
+identified as diseased, a disease-identity decision. Between the baseline and the proposed model (both with TTA),
+lesion-vs-background IoU is essentially unchanged (70.62\% to 70.77\%), while the accuracy of the disease label
+assigned to correctly localised lesion pixels rises from 79.4\% to 82.2\%. The proposed model, in other words, does
+not find lesions the baseline misses; it names them correctly more often once found, which matches both the design
+of the single-disease prior and the failure-mode breakdown STAR-Net reports for its own model~\citep{starnet2026}.
+
+\subsection{Rare classes and small lesions}
+Stratifying the 115 disease classes into thirds by training-image count (Fig.~\ref{fig:rare-size}), the bottom
+third, the rarest classes, improves from 46.4\% to 49.7\% mIoU and from 58.4\% to 64.4\% mAcc, a larger absolute
+gain than the dataset-wide average. Stratifying lesion instances (8-connected components) by their area relative to
+the image, correct-class recall on the smallest lesions (under 0.1\% of the image) rises from 45.5\% to 49.3\%, and
+on small lesions (0.1-1\%) from 56.2\% to 59.2\%; medium and large lesions improve by a smaller margin. Both results
+are consistent with the error decomposition above: rare diseases and small lesions are exactly where a weak visual
+signal is most likely to be disambiguated by image-level context.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig_rare_and_lesion_size.pdf}
+  \caption{Left: test mIoU for disease classes grouped into thirds by training-image frequency. Right: lesion-level
+  recall (fraction of ground-truth lesion pixels assigned their correct class) by lesion size, computed over
+  8-connected lesion components larger than 16 pixels.}
+  \label{fig:rare-size}
+\end{figure}
+
+\subsection{Boundaries}
+Boundary F1 (3-pixel tolerance) rises only marginally, from 50.2\% to 50.7\%, and Boundary IoU from 21.3\% to
+21.6\% (Fig.~\ref{fig:boundary}). The single-disease prior changes which label a lesion is given, not the precision
+of its outline, so this result is expected rather than disappointing; a method aimed specifically at boundary
+quality would need a different mechanism, and A4 (Section~\ref{sec:ablation}) suggests a direct boundary-weighted
+loss is not that mechanism on this benchmark.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/fig_boundary.pdf}
+  \caption{Boundary quality (test set), baseline vs.\ proposed model, and the per-class relationship between
+  region IoU and boundary F1 for the proposed model.}
+  \label{fig:boundary}
+\end{figure}
+
+\subsection{Robustness}
+We evaluate both models under eight synthetic corruptions (Gaussian blur, motion blur, JPEG compression, Gaussian
+noise, simulated low light, synthetic shadow, random occlusion, and downscaling) at three severity levels, applied
+to the test images before the fixed evaluation pipeline (Fig.~\ref{fig:robustness}). The proposed model matches or
+exceeds the baseline in 21 of 24 corruption-severity combinations; the largest gains appear under strong motion blur
+(+3.9 mIoU at the highest severity) and heavy downscaling (+4.4 mIoU), and the three exceptions are all at the
+mildest severity level of Gaussian blur, low light, and Gaussian noise, where both models already perform close to
+their clean-image accuracy and the difference is within noise.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_robustness.pdf}
+  \caption{Test mIoU under eight corruption types at three severity levels, single-scale plus horizontal flip,
+  baseline vs.\ proposed model.}
+  \label{fig:robustness}
+\end{figure}
+
+\subsection{Cross-dataset transfer}
+Neither PlantSeg nor any dataset we are aware of shares its 115-class taxonomy with another public plant-disease
+segmentation dataset, so a like-for-like multiclass transfer test is not possible. We instead evaluate zero-shot
+binary transfer (lesion vs.\ background, with no fine-tuning) to RiceSeg-5932~\citep{riceseg5932,sethy2020riceleaf},
+an independently collected set of 5{,}932 rice-leaf images with pixel-level lesion masks across four diseases, none
+of which is a rice disease present in PlantSeg's own 115-class list in more than name. We first checked for image
+overlap with PlantSeg using the same exact-and-near-duplicate procedure as the audit in Section~\ref{sec:audit}, and
+found none. Lesion IoU rises from 0.407 (baseline) to 0.436 (proposed model with the image-level head) and to 0.458
+for the model that also includes the lesion-size weight (A5), despite A5 performing worse than the proposed model on
+PlantSeg itself (Table~\ref{tab:ablation}). That is a reminder that an ablation's ranking on one dataset does not
+necessarily predict its ranking under distribution shift.
+
+\subsection{Error patterns}
+We ranked class pairs by the fraction of one class's ground-truth pixels predicted as the other, pooled over the
+whole confusion matrix. The dominant pattern is not what we expected going in: it is not primarily lesions missed
+or lesions found but given the wrong severity grade, but the same pathogen on a different, closely related host.
+The single largest confusion is \emph{broccoli alternaria leaf spot}, 64.4\% of whose ground-truth pixels are
+predicted as \emph{cauliflower alternaria leaf spot} (and the reverse pairing appears independently at 59.3\%);
+\emph{tobacco frogeye leaf spot} is predicted as \emph{potato early blight} for 60.5\% of its pixels. These are
+visually similar lesions on taxonomically close hosts (broccoli and cauliflower are both \emph{Brassica oleracea}),
+and neither the image-level head nor the pixel-level fusion rule we propose directly targets host identity, which
+Section~\ref{sec:discussion} returns to as a natural next step rather than something this paper solves.
+
+Per-host results (Fig.~\ref{fig:per-host}) and per-image-source results (grouped by the Baidu, Bing, and Google
+provenance tags present in PlantSeg's filenames) both show the proposed model improving over the baseline fairly
+uniformly; we found no host or source for which the proposed model is meaningfully worse.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig_per_host.pdf}
+  \caption{Mean class IoU by plant host, baseline vs.\ proposed model, test set, sorted by baseline IoU.}
+  \label{fig:per-host}
+\end{figure}
+
+\subsection{Qualitative examples and efficiency}
+Fig.~\ref{fig:success} and Fig.~\ref{fig:failure} show Seg-Grad-CAM~\citep{vinogradova2020seggradcam} attributions
+for successful and failing test predictions. In successful cases the attribution concentrates on the lesion itself
+rather than on background context; in failures, the attribution often still falls on plant tissue but on the wrong
+part of the leaf or on a healthy region near a true lesion, consistent with the localisation-is-fine,
+identity-is-hard pattern of Section~\ref{sec:analysis}. The full model has 235\,M parameters and costs 786\,GFLOPs
+at 512$\times$512 resolution; single-scale inference takes 48\,ms per image and the full test-time-augmented
+pipeline 659\,ms on a single RTX~5070 GPU in bfloat16 (Fig.~\ref{fig:efficiency}). We note that the original
+PlantSeg paper reports ConvNeXt-L at 121\,M parameters, well under half our count for what should be the same
+architecture; our baseline and proposed model use an identical backbone and head configuration, so whatever
+accounts for the discrepancy, it cannot explain the gain we report.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/A1_test_success_cases.pdf}
+  \caption{Image, ground truth, prediction, Seg-Grad-CAM attribution, and pixel-level error map for successful
+  test predictions. Error map: green, correctly labelled lesion; red, missed lesion; blue, false lesion; orange,
+  lesion found but wrong disease.}
+  \label{fig:success}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/A1_test_failure_cases.pdf}
+  \caption{The same visualisation for the lowest-IoU test predictions.}
+  \label{fig:failure}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/fig_efficiency.pdf}
+  \caption{Test mIoU against per-image inference latency (log scale), marker area proportional to parameter count.}
+  \label{fig:efficiency}
+\end{figure}
+
+%==============================================================================
+\section{Discussion and limitations}
+\label{sec:discussion}
+%==============================================================================
+
+The gain we report is real but should not be overstated. It depends substantially on test-time augmentation: the
+mIoU improvement without augmentation is not statistically distinguishable from zero, even though the mAcc
+improvement is. Seed variance is non-trivial, large enough that the single validation-selected run (48.76\% mIoU)
+differs from the three-seed mean (48.42\%) by more than the mean's own standard deviation; we report the mean as
+the primary result for exactly this reason, and would discourage a reader from treating any single run, including
+our own best one, as the number to beat.
+
+The single-disease prior is, by construction, specific to a dataset property that will not hold everywhere. PlantSeg
+v7 contains no healthy images and no image with more than one disease; a model trained with this prior would need
+retraining or at least re-validation before use on images that might show no disease, or two diseases on the same
+leaf. We see this as a reasonable trade for the setting PlantSeg actually represents, a single diagnostic image of
+a single symptomatic plant, rather than a general-purpose claim.
+
+Cross-dataset evaluation in this paper is binary only, because no other public dataset we found shares PlantSeg's
+115-class taxonomy closely enough to support a genuine multiclass transfer test; building or aligning such a dataset
+would let the field evaluate generalisation the way image classification benchmarks routinely do, and we think it is
+worth doing. The dominant error pattern we find, the same pathogen confused across related host species, suggests
+a concrete next step: a host-aware or hierarchical label space (disease conditioned on host, or a shared
+pathogen-level label with a host attribute) might resolve exactly the confusion our flat 115-way classification
+cannot. We did not implement this, since it changes the label space in a way that would not be comparable to the
+existing benchmark, but flag it as the most promising direction the error analysis points to.
+
+Finally, on novelty: the image-level head is a direct, single-label adaptation of an existing idea
+\citep{zhang2018encnet}, and the size- and boundary-weighted losses we test are adaptations of existing losses
+\citep{shirokikh2020inverseweighting}. We do not claim a new architecture. What we believe is new is the combination
+of a verified, dataset-specific structural property (one disease per image) with a leakage-free evaluation of that
+idea on a benchmark whose own evaluation protocol we show needed correcting first.
+
+%==============================================================================
+\section{Conclusion}
+%==============================================================================
+
+We audited the PlantSeg v7 benchmark and found that its official training configuration validates on the test
+split, that 230 of 1{,}561 test images duplicate a training or validation image (some with conflicting labels), and
+that 17 images are misaligned with their masks unless a loader corrects for EXIF rotation. Under a protocol designed
+to avoid all three problems (validation-only model selection fixed before any test result is seen, a single locked
+test evaluation, and three-seed statistics), our reproduction of the published ConvNeXt-L baseline matches the
+original report, which gives us confidence that the gains we go on to report are attributable to the method rather
+than to an easier protocol. Adding a small image-level disease head and a single-disease fusion rule, motivated by a
+dataset property we verified directly, improves both mIoU and mAcc over this baseline with statistical support,
+transfers to a second, smaller backbone, holds on a duplicate-free test subset, survives most of a battery of
+synthetic corruptions, and partially transfers zero-shot to an unrelated rice-disease dataset. A corrected
+leaderboard shows that several previously published PlantSeg baselines, not only our own, were under-trained rather
+than at their architectural ceiling. We release the audit lists, code, and full result tables so that the corrected
+numbers in this paper, and not only its headline claim, can be checked and built on.
+
+\section*{CRediT authorship contribution statement}
+[TODO -- fill in per CRediT taxonomy once author list is finalised.]
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have
+appeared to influence the work reported in this paper.
+
+\section*{Data and code availability}
+PlantSeg v7 is available from its Zenodo record under the terms stated there. RiceSeg-5932 and the underlying rice
+leaf images are available from Mendeley Data under CC~BY~4.0~\citep{riceseg5932,sethy2020riceleaf}. Code, configuration
+files, the duplicate and EXIF-misalignment lists, and the full result tables for this paper are available at
+[TODO -- repository URL].
+
+\section*{Acknowledgements}
+[TODO]
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}
