@@ -226,6 +226,11 @@ distinct resolutions present, and background makes up 80.8\% of all labelled pix
   \label{fig:dataset-composition}
 \end{figure}
 
+Fig.~\ref{fig:dataset-composition} shows the lesion-size imbalance directly: most instances are small relative to
+their image, which motivates the lesion-size analysis in Section~\ref{sec:analysis}.
+
+\FloatBarrier
+
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{figures_png/fig_class_distribution_paper.png}
@@ -234,9 +239,8 @@ distinct resolutions present, and background makes up 80.8\% of all labelled pix
   \label{fig:class-distribution}
 \end{figure}
 
-Fig.~\ref{fig:dataset-composition} and Fig.~\ref{fig:class-distribution} summarise the imbalance this creates: most
-lesion instances are small relative to their image, and the long tail of rare disease classes is steep rather than
-gradual, which motivates both the rare-class and lesion-size analyses in Section~\ref{sec:analysis}.
+Fig.~\ref{fig:class-distribution} shows the same imbalance at the class level: the long tail of rare disease classes
+is steep rather than gradual, which motivates the rare-class analysis in Section~\ref{sec:analysis}.
 
 Three issues in the released benchmark affect how its results should be interpreted.
 
