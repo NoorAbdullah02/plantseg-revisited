@@ -281,6 +281,99 @@ def cross_dataset():
     print(d.round(3).to_string(index=False))
 
 
+
+@block
+def class_image_distribution_paper():
+    """Paper version of the Stage-1 audit's class-image-distribution chart: same data, but with every 5th class
+    name shown (115 labels at print width are illegible regardless of font size) and a larger, print-legible font."""
+    cd = pd.read_csv("results/audit/class_distribution.csv")
+    fg = cd[cd.class_id > 0].sort_values("train_images", ascending=False).reset_index(drop=True)
+    fig, ax = plt.subplots(figsize=(12, 4.2))
+    x = np.arange(len(fg)); bottom = np.zeros(len(fg))
+    cols = {"train": C["A0"], "val": C["A3"], "test": C["A1"]}
+    for s in ["train", "val", "test"]:
+        ax.bar(x, fg[f"{s}_images"], bottom=bottom, color=cols[s], width=0.82, label=s, edgecolor="#fcfcfb", linewidth=0.3)
+        bottom += fg[f"{s}_images"].values
+    step = 5
+    ax.set_xticks(x[::step])
+    ax.set_xticklabels(fg.name[::step], rotation=90, fontsize=8)
+    ax.set_xlim(-1, len(fg))
+    ax.set_ylabel("Images per class")
+    ax.set_title("Images per disease class, all 115 classes (every 5th class name shown; bars for all 115 are "
+                 "drawn)", loc="left", fontsize=11)
+    ax.legend(frameon=False, ncol=3, fontsize=9)
+    ax.grid(axis="x", visible=False)
+    save(fig, "fig_class_distribution_paper")
+
+@block
+def dataset_composition():
+    """Donut: background vs. lesion pixel share of the training split (a clean 2-way dominant split -- the one
+    case in this paper where a pie/donut reads better than a bar, per the dataviz anti-patterns guide)."""
+    cd = pd.read_csv("results/audit/class_distribution.csv")
+    bg = cd.loc[0, "train_pixels"]; total = cd.train_pixels.sum(); les = total - bg
+    fig, ax = plt.subplots(figsize=(4.6, 4.6))
+    wedges, _ = ax.pie([bg, les], colors=["#c7c6c0", C["A1"]], startangle=90, counterclock=False,
+                       wedgeprops=dict(width=0.38, edgecolor="#fcfcfb", linewidth=2))
+    ax.text(0, 0.06, f"{100*bg/total:.1f}%", ha="center", va="center", fontsize=22, weight="bold")
+    ax.text(0, -0.14, "background", ha="center", va="center", fontsize=11, color="#52514e")
+    ax.legend(wedges, [f"Background ({100*bg/total:.1f}%)", f"Lesion, all 115 diseases ({100*les/total:.1f}%)"],
+             loc="upper center", bbox_to_anchor=(0.5, -0.02), frameon=False, fontsize=9)
+    ax.set_title("Training-pixel composition: background vs. disease", loc="left", fontsize=11)
+    save(fig, "fig_pixel_composition")
+
+
+@block
+def image_source_bar():
+    """Bar, not pie: the four source counts are close enough that angle comparison would be unreliable
+    (dataviz anti-pattern: donut/pie for comparing close values)."""
+    pi = pd.read_csv("results/final/test/A1_clshead_s0_tta/per_image.csv")
+    import re as _re
+    src = pi.stem.str.extract(r"_(bing|google|baidu)_", flags=_re.I)[0].str.capitalize().fillna("Other / unspecified")
+    cnt = src.value_counts().sort_values(ascending=True)
+    fig, ax = plt.subplots(figsize=(6.5, 3))
+    cols = [C["A0"], C["A3"], C["A4"], C["A1"]]
+    ax.barh(cnt.index, cnt.values, color=cols[:len(cnt)], height=0.6)
+    for i, (k, v) in enumerate(cnt.items()):
+        ax.text(v + 8, i, f"{v} ({100*v/cnt.sum():.0f}%)", va="center", fontsize=9)
+    ax.set_xlabel("Test images"); ax.set_xlim(0, cnt.max() * 1.22)
+    ax.set_title("Test-image provenance (from PlantSeg filename tags)", loc="left", fontsize=11)
+    ax.grid(axis="y", visible=False)
+    save(fig, "fig_image_source")
+
+
+@block
+def confusion_bar(test_dir, main):
+    d = pd.read_csv(f"{TAB}/analysis_top_confusions_test.csv").head(10).sort_values("frac_of_gt_pixels")
+    fig, ax = plt.subplots(figsize=(7.5, 4.2))
+    labels = [f"{r.gt}\n\u2192 {r.predicted_as}" for r in d.itertuples()]
+    cols = [C["A2"] if r.same_host else C["A1"] for r in d.itertuples()]
+    ax.barh(range(len(d)), 100 * d.frac_of_gt_pixels, color=cols, height=0.65)
+    ax.set_yticks(range(len(d))); ax.set_yticklabels(labels, fontsize=8)
+    ax.set_xlabel("% of ground-truth pixels predicted as the other class")
+    ax.set_title("Ten largest class confusions (test, proposed model)", loc="left", fontsize=11)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=C["A1"], label="different host"), Patch(color=C["A2"], label="same host")],
+             loc="lower right", frameon=False, fontsize=8)
+    ax.grid(axis="y", visible=False)
+    save(fig, "fig_confusion_bar")
+
+
+@block
+def lesion_size_composition():
+    ld = pd.read_csv("results/audit/lesion_size_distribution.csv")
+    order = ["tiny(<0.1%)", "small(0.1-1%)", "medium(1-5%)", "large(>5%)"]
+    cnt = ld.size_bin.value_counts().reindex(order)
+    cols = [C["A4"], C["A3"], C["A0"], C["A1"]]
+    fig, ax = plt.subplots(figsize=(6, 3.2))
+    bars = ax.bar(["tiny\n<0.1%", "small\n0.1-1%", "medium\n1-5%", "large\n>5%"], cnt.values, color=cols, width=0.6)
+    for b, v in zip(bars, cnt.values):
+        ax.text(b.get_x() + b.get_width() / 2, v + 400, f"{v:,}\n({100*v/cnt.sum():.0f}%)", ha="center", fontsize=9)
+    ax.set_ylabel("Lesion components (8-connected)"); ax.set_ylim(0, cnt.max() * 1.22)
+    ax.set_title("Lesion-size composition of the full dataset", loc="left", fontsize=11)
+    ax.grid(axis="x", visible=False)
+    save(fig, "fig_lesion_size_composition")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--test_dir", default="results/final/test")
@@ -290,6 +383,8 @@ def main():
     os.makedirs(TAB, exist_ok=True)
     training_curves(); tradeoff(); pareto(); ablation_bars(a.test_dir)
     boundary(a.test_dir, a.main, a.base)
+    class_image_distribution_paper()
+    dataset_composition(); image_source_bar(); lesion_size_composition(); confusion_bar(a.test_dir, a.main)
     per_class_and_host(a.test_dir, a.main, a.base); rare_and_size(a.test_dir, a.main, a.base)
     confusions(a.test_dir, a.main); source_shift(a.test_dir, a.main, a.base)
     robustness(); efficiency(a.test_dir); cross_dataset()

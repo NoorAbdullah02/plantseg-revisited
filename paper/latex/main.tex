@@ -5,6 +5,18 @@
 \usepackage{amsmath}
 \usepackage{multirow}
 \usepackage{lineno}
+\usepackage{placeins}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{totalnumber}{8}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{2}
+\raggedbottom
+\widowpenalty=10000
+\clubpenalty=10000
+\brokenpenalty=10000
 \usepackage[hyphens]{url}
 \usepackage{hyperref}
 \hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
@@ -193,6 +205,35 @@ the accompanying metadata file for every image. Median image resolution is 650$\
 distinct resolutions present, and background makes up 80.8\% of all labelled pixels in the training split, with a
 1{,}177$\times$ gap between the most and least frequent disease class by pixel count.
 
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}{0.47\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures_png/fig_pixel_composition.png}
+  \end{minipage}
+  \hfill
+  \begin{minipage}{0.47\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures_png/fig_lesion_size_composition.png}
+  \end{minipage}
+  \caption{Left: share of training pixels that are background versus diseased tissue. Right: size distribution of
+  the 56{,}609 individual lesion components (8-connected) across the full dataset; nearly three in four lesion
+  instances cover less than 1\% of their image.}
+  \label{fig:dataset-composition}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures_png/fig_class_distribution_paper.png}
+  \caption{Images per disease class across the three splits, sorted by training-set count. The most common class
+  (citrus canker) has 112 times as many training images as the rarest.}
+  \label{fig:class-distribution}
+\end{figure}
+
+Fig.~\ref{fig:dataset-composition} and Fig.~\ref{fig:class-distribution} summarise the imbalance this creates: most
+lesion instances are small relative to their image, and the long tail of rare disease classes is steep rather than
+gradual, which motivates both the rare-class and lesion-size analyses in Section~\ref{sec:analysis}.
+
 Three issues in the released benchmark affect how its results should be interpreted.
 
 \textbf{Validation-on-test.} The dataset configuration shipped with the official training code points both the
@@ -213,6 +254,15 @@ inconsistency, independent of the leakage question. We release the list of affec
 (\texttt{test\_images\_with\_trainval\_duplicates.csv}) and report a duplicate-free test score for every model in
 this paper.
 
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures_png/fig_cross_split_duplicates.png}
+  \caption{Cross-split image pairs found by the duplicate audit, by which two splits they connect and whether the
+  match is an exact file hash or a near-duplicate perceptual hash. The train/test pairs are the ones that affect
+  the published test score most directly.}
+  \label{fig:cross-split}
+\end{figure}
+
 \textbf{EXIF misalignment.} Seventeen images in the release carry a non-identity EXIF orientation tag. A loader that
 decodes pixel data without applying this tag reads the image in its raw, un-rotated orientation; the corresponding
 mask, however, is stored already aligned to the EXIF-corrected orientation, so the two disagree. This produces an
@@ -220,19 +270,17 @@ outright image-mask size mismatch for 8 of the 17 images (height and width swapp
 misalignment for the rest. We confirmed by visual inspection that masks are aligned to the EXIF-corrected image, and
 every result in this paper uses a loader that applies the orientation correction before any other processing.
 
-Figures summarising class and pixel imbalance, the lesion-size distribution, and the cross-split duplicate counts
-are available in the released audit report; we omit them here for space and refer to the per-class and per-image
-CSV files released with the code.
+The full per-image and per-class audit tables are released with the code alongside the figures above.
 
 %==============================================================================
-\clearpage
+\FloatBarrier
 \section{Method}
 \label{sec:method}
 %==============================================================================
 
-\begin{figure}[t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig_architecture.pdf}
+  \includegraphics[width=\textwidth]{figures_png/fig_architecture.png}
   \caption{Overview of the proposed model. A ConvNeXt-L encoder feeds a UPerNet decoder, which produces a
   116-class pixel-wise prediction, and a small image-level disease head attached to the last encoder stage. At
   training time an auxiliary FCN head on the third encoder stage adds a secondary segmentation loss. At inference,
@@ -311,9 +359,9 @@ seeds, report the mean and standard deviation, and additionally run a paired, im
 resamples) comparing the proposed model against the baseline under matched inference settings, since the two models
 are evaluated on the same test images and their per-image errors are correlated.
 
-\begin{figure}[tp]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.75\textwidth]{figures/fig_val_miou_macc_tradeoff.pdf}
+  \includegraphics[width=0.75\textwidth]{figures_png/fig_val_miou_macc_tradeoff.png}
   \caption{Every validation-evaluated configuration (single-scale and multi-scale TTA, every ablation variant, and
   the A2 prior-calibration sweep), plotted by validation mIoU and mAcc. The star marks the published ConvNeXt-L test
   result for reference; it is not a validation point. The selection rule of Section~\ref{sec:protocol} picks the
@@ -328,7 +376,7 @@ worse trade-off curve toward high mAcc and low mIoU, which is why Section~\ref{s
 negative result rather than a tunable compromise.
 
 %==============================================================================
-\clearpage
+\FloatBarrier
 \section{Results}
 \label{sec:results}
 %==============================================================================
@@ -347,9 +395,9 @@ single run as our primary result. The duplicate-free test score for the proposed
 47.98\% mIoU and 63.06\% mAcc, close to the full-test figures, which indicates the gain is not an artefact of the
 230 duplicated test images.
 
-\begin{figure}[tp]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.92\textwidth]{figures/fig_training_curves.pdf}
+  \includegraphics[width=0.92\textwidth]{figures_png/fig_training_curves.png}
   \caption{Validation mIoU and mAcc (single-scale, no TTA) over training, for the baseline and every ablation
   variant. The dashed line marks the published ConvNeXt-L test result for reference. All runs use the recipe of
   Section~\ref{sec:method}; curves are from the single seed used for the ablation in Table~\ref{tab:ablation}.}
@@ -489,9 +537,9 @@ A5 = A1 + A3                      & 44.83 & 62.09 & 45.41 & 62.80 \\
 }
 \end{table}
 
-\begin{figure}[tp]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig_ablation_test.pdf}
+  \includegraphics[width=\textwidth]{figures_png/fig_ablation_test.png}
   \caption{Table~\ref{tab:ablation} as a bar chart. A0, A3, and A4 sit close to the published ConvNeXt-L mIoU
   (dashed line) with and without TTA; A1 is the only variant that clears it by a visible margin; A2 clears the
   published mAcc by a wide margin at the cost of the largest mIoU drop in the table.}
@@ -520,18 +568,18 @@ on small lesions (0.1-1\%) from 56.2\% to 59.2\%; medium and large lesions impro
 are consistent with the error decomposition above: rare diseases and small lesions are exactly where a weak visual
 signal is most likely to be disambiguated by image-level context.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.95\textwidth]{figures/fig_rare_and_lesion_size.pdf}
+  \includegraphics[width=0.95\textwidth]{figures_png/fig_rare_and_lesion_size.png}
   \caption{Left: test mIoU for disease classes grouped into thirds by training-image frequency. Right: lesion-level
   recall (fraction of ground-truth lesion pixels assigned their correct class) by lesion size, computed over
   8-connected lesion components larger than 16 pixels.}
   \label{fig:rare-size}
 \end{figure}
 
-\begin{figure}[tp]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig_per_class_delta_iou.pdf}
+  \includegraphics[width=\textwidth]{figures_png/fig_per_class_delta_iou.png}
   \caption{Per-class test IoU change (proposed model minus baseline, both with TTA), classes sorted from rarest
   (left) to most frequent (right) by training-image count. Most classes move by only a few points in either
   direction; the largest single gains (\emph{cauliflower bacterial soft rot}, \emph{soybean rust}) are both
@@ -553,9 +601,9 @@ of its outline, so this result is expected rather than disappointing; a method a
 quality would need a different mechanism, and A4 (Section~\ref{sec:ablation}) suggests a direct boundary-weighted
 loss is not that mechanism on this benchmark.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.85\textwidth]{figures/fig_boundary.pdf}
+  \includegraphics[width=0.85\textwidth]{figures_png/fig_boundary.png}
   \caption{Boundary quality (test set), baseline vs.\ proposed model, and the per-class relationship between
   region IoU and boundary F1 for the proposed model.}
   \label{fig:boundary}
@@ -570,9 +618,9 @@ exceeds the baseline in 21 of 24 corruption-severity combinations; the largest g
 mildest severity level of Gaussian blur, low light, and Gaussian noise, where both models already perform close to
 their clean-image accuracy and the difference is within noise.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig_robustness.pdf}
+  \includegraphics[width=\textwidth]{figures_png/fig_robustness.png}
   \caption{Test mIoU under eight corruption types at three severity levels, single-scale plus horizontal flip,
   baseline vs.\ proposed model.}
   \label{fig:robustness}
@@ -592,24 +640,46 @@ necessarily predict its ranking under distribution shift.
 
 \subsection{Error patterns}
 We ranked class pairs by the fraction of one class's ground-truth pixels predicted as the other, pooled over the
-whole confusion matrix. The dominant pattern is not what we expected going in: it is not primarily lesions missed
-or lesions found but given the wrong severity grade, but the same pathogen on a different, closely related host.
-The single largest confusion is \emph{broccoli alternaria leaf spot}, 64.4\% of whose ground-truth pixels are
-predicted as \emph{cauliflower alternaria leaf spot} (and the reverse pairing appears independently at 59.3\%);
-\emph{tobacco frogeye leaf spot} is predicted as \emph{potato early blight} for 60.5\% of its pixels. These are
-visually similar lesions on taxonomically close hosts (broccoli and cauliflower are both \emph{Brassica oleracea}),
-and neither the image-level head nor the pixel-level fusion rule we propose directly targets host identity, which
-Section~\ref{sec:discussion} returns to as a natural next step rather than something this paper solves.
+whole confusion matrix (Fig.~\ref{fig:confusion}). Two patterns account for all ten of the largest confusions, and
+neither is primarily a localisation failure; both are cases where the model finds a lesion but assigns it the wrong
+identity. The more common pattern, six of the ten pairs, is the same or a near-identically named disease on a
+different host: \emph{broccoli alternaria leaf spot} and \emph{cauliflower alternaria leaf spot} confuse each other
+in both directions (64.4\% and 59.3\% of their respective ground-truth pixels, the two largest confusions overall),
+and the same pattern recurs for \emph{bell pepper} vs.\ \emph{soybean frog eye leaf spot} and \emph{cucumber} vs.\
+\emph{zucchini powdery mildew}. The remaining four pairs run the other way: two different diseases on the same host,
+such as \emph{blueberry botrytis blight} and \emph{blueberry scorch}, or \emph{wheat bacterial leaf streak} and
+\emph{wheat head scab}. Broccoli and cauliflower are both \emph{Brassica oleracea}, which may explain why a model
+with no explicit host or taxonomy input treats them almost interchangeably; neither the image-level head nor the
+pixel-level fusion rule we propose directly targets host or pathogen identity, which Section~\ref{sec:discussion}
+returns to as a natural next step rather than something this paper solves.
 
-Per-host results (Fig.~\ref{fig:per-host}) and per-image-source results (grouped by the Baidu, Bing, and Google
-provenance tags present in PlantSeg's filenames) both show the proposed model improving over the baseline fairly
-uniformly; we found no host or source for which the proposed model is meaningfully worse.
-
-\begin{figure}[t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.95\textwidth]{figures/fig_per_host.pdf}
+  \includegraphics[width=\textwidth]{figures_png/fig_confusion_bar.png}
+  \caption{The ten class pairs with the largest confusion, measured as the share of one class's ground-truth pixels
+  predicted as the other. Six pairs are the same or a near-identical disease on a different host plant; four are
+  two different diseases on the same host.}
+  \label{fig:confusion}
+\end{figure}
+
+Per-host results (Fig.~\ref{fig:per-host}) and per-image-source results (Fig.~\ref{fig:image-source}, grouped by the
+Baidu, Bing, and Google provenance tags present in PlantSeg's filenames) both show the proposed model improving over
+the baseline fairly uniformly; we found no host or source for which the proposed model is meaningfully worse.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures_png/fig_per_host.png}
   \caption{Mean class IoU by plant host, baseline vs.\ proposed model, test set, sorted by baseline IoU.}
   \label{fig:per-host}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures_png/fig_image_source.png}
+  \caption{Test-set images grouped by the source tag recorded in the PlantSeg filename. We use this grouping only
+  to check for a systematic source effect (Section~\ref{sec:analysis}); it is not a claim about image quality or
+  licensing, which PlantSeg's own metadata records separately.}
+  \label{fig:image-source}
 \end{figure}
 
 \subsection{Qualitative examples and efficiency}
@@ -624,31 +694,31 @@ PlantSeg paper reports ConvNeXt-L at 121\,M parameters, well under half our coun
 architecture; our baseline and proposed model use an identical backbone and head configuration, so whatever
 accounts for the discrepancy, it cannot explain the gain we report.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{figures/A1_test_success_cases.pdf}
+  \includegraphics[width=\textwidth]{figures_png/A1_test_success_cases.png}
   \caption{Image, ground truth, prediction, Seg-Grad-CAM attribution, and pixel-level error map for successful
   test predictions. Error map: green, correctly labelled lesion; red, missed lesion; blue, false lesion; orange,
   lesion found but wrong disease.}
   \label{fig:success}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{figures/A1_test_failure_cases.pdf}
+  \includegraphics[width=\textwidth]{figures_png/A1_test_failure_cases.png}
   \caption{The same visualisation for the lowest-IoU test predictions.}
   \label{fig:failure}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.85\textwidth]{figures/fig_efficiency.pdf}
+  \includegraphics[width=0.85\textwidth]{figures_png/fig_efficiency.png}
   \caption{Test mIoU against per-image inference latency (log scale), marker area proportional to parameter count.}
   \label{fig:efficiency}
 \end{figure}
 
 %==============================================================================
-\clearpage
+\FloatBarrier
 \section{Discussion and limitations}
 \label{sec:discussion}
 %==============================================================================
