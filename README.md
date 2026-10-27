@@ -3,7 +3,8 @@
 A leakage-free protocol and a single-disease prior for in-the-wild multiclass plant disease segmentation,
 built on [PlantSeg v7](https://zenodo.org/records/17719108) (7,774 field images, 115 diseases, 34 crops).
 
-**Paper:** [`paper/latex/main.pdf`](paper/latex/main.pdf) (LaTeX source in [`paper/latex/`](paper/latex/)) — submission draft for
+**Paper:** [`paper/latex/main.pdf`](paper/latex/main.pdf) (LaTeX source in [`paper/latex/`](paper/latex/), or the complete
+bundle as a single download: [`paper/plantseg-paper-latex.zip`](paper/plantseg-paper-latex.zip)) — submission draft for
 *Computers and Electronics in Agriculture*.
 
 ## Headline result
