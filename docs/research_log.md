@@ -97,3 +97,4 @@
 - 2026-10-26 02:58:01 bench B3_convnext_base_clshead_s0: test checkpoint chosen on val = checkpoints/B3_convnext_base_clshead_s0/best_single_mIoU.pth
 - 2026-10-26 10:46:26 B1 SegFormer-B5: multi-scale TTA OOM on 12 GB (1.75x scale); test checkpoint chosen on val single-scale = checkpoints/B1_segformer_b5_s0/best_single_mAcc.pth; test evaluated plain only.
 - 2026-10-26 10:49:30 Corrected leaderboard (test): SegFormer-B5 40.22/57.48 (pub 26.28/39.57); ConvNeXt-B 43.52/59.85, TTA 44.94/61.01 (pub 40.69/52.72); ConvNeXt-B+head 45.41/61.53, TTA 46.50/62.30. B3 vs B2 no-TTA dmIoU +1.89 [0.17,3.40].
+- 2026-10-27 18:26:10 Disk was at 5GB free (100% full). Freed ~58GB by deleting resume checkpoints (last.pth, 38GB — optimizer state, training complete, not needed) and pilot/smoke checkpoints (18.3GB — backbone selection only, decision already logged). All best_*.pth (used for figures/reproducibility) kept intact. Now 54GB free.
