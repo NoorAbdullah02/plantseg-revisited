@@ -225,6 +225,7 @@ are available in the released audit report; we omit them here for space and refe
 CSV files released with the code.
 
 %==============================================================================
+\clearpage
 \section{Method}
 \label{sec:method}
 %==============================================================================
@@ -310,7 +311,24 @@ seeds, report the mean and standard deviation, and additionally run a paired, im
 resamples) comparing the proposed model against the baseline under matched inference settings, since the two models
 are evaluated on the same test images and their per-image errors are correlated.
 
+\begin{figure}[tp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/fig_val_miou_macc_tradeoff.pdf}
+  \caption{Every validation-evaluated configuration (single-scale and multi-scale TTA, every ablation variant, and
+  the A2 prior-calibration sweep), plotted by validation mIoU and mAcc. The star marks the published ConvNeXt-L test
+  result for reference; it is not a validation point. The selection rule of Section~\ref{sec:protocol} picks the
+  point furthest along the upper-right frontier of this plot, using validation data only.}
+  \label{fig:tradeoff}
+\end{figure}
+
+Fig.~\ref{fig:tradeoff} shows the full set of configurations this selection rule was applied to, and why it picks
+the point it does: most of the validation-evaluated configurations fall in a cluster to the lower-left of the
+proposed model with augmentation, and the A2 variants (the logit-adjustment sweep) trace a visibly different,
+worse trade-off curve toward high mAcc and low mIoU, which is why Section~\ref{sec:ablation} treats A2 as a
+negative result rather than a tunable compromise.
+
 %==============================================================================
+\clearpage
 \section{Results}
 \label{sec:results}
 %==============================================================================
@@ -328,6 +346,23 @@ reaches 48.76\% mIoU and 63.97\% mAcc, slightly above the three-seed mean, and w
 single run as our primary result. The duplicate-free test score for the proposed model with augmentation is
 47.98\% mIoU and 63.06\% mAcc, close to the full-test figures, which indicates the gain is not an artefact of the
 230 duplicated test images.
+
+\begin{figure}[tp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_training_curves.pdf}
+  \caption{Validation mIoU and mAcc (single-scale, no TTA) over training, for the baseline and every ablation
+  variant. The dashed line marks the published ConvNeXt-L test result for reference. All runs use the recipe of
+  Section~\ref{sec:method}; curves are from the single seed used for the ablation in Table~\ref{tab:ablation}.}
+  \label{fig:training-curves}
+\end{figure}
+
+Fig.~\ref{fig:training-curves} shows validation accuracy over the course of training for every variant. A0, A1, A3,
+A4, and A5 track each other closely throughout training on this single-scale, no-TTA view, within a band of a few
+points of mIoU and mAcc from early training onward; the proposed model's advantage over the baseline on this metric
+only resolves clearly once the locked test evaluation, augmentation, and multi-seed averaging of
+Section~\ref{sec:main-results} are applied; it is not visible as a training-curve separation at this granularity.
+A2 is the one clear exception, visibly trading mIoU for mAcc from early in training rather than only at convergence,
+which is consistent with it being a property of the loss rather than an artefact of how long it is trained.
 
 \begin{table}[t]
 \centering
@@ -454,6 +489,15 @@ A5 = A1 + A3                      & 44.83 & 62.09 & 45.41 & 62.80 \\
 }
 \end{table}
 
+\begin{figure}[tp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_ablation_test.pdf}
+  \caption{Table~\ref{tab:ablation} as a bar chart. A0, A3, and A4 sit close to the published ConvNeXt-L mIoU
+  (dashed line) with and without TTA; A1 is the only variant that clears it by a visible margin; A2 clears the
+  published mAcc by a wide margin at the cost of the largest mIoU drop in the table.}
+  \label{fig:ablation-bars}
+\end{figure}
+
 %==============================================================================
 \section{Analysis}
 \label{sec:analysis}
@@ -484,6 +528,23 @@ signal is most likely to be disambiguated by image-level context.
   8-connected lesion components larger than 16 pixels.}
   \label{fig:rare-size}
 \end{figure}
+
+\begin{figure}[tp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_per_class_delta_iou.pdf}
+  \caption{Per-class test IoU change (proposed model minus baseline, both with TTA), classes sorted from rarest
+  (left) to most frequent (right) by training-image count. Most classes move by only a few points in either
+  direction; the largest single gains (\emph{cauliflower bacterial soft rot}, \emph{soybean rust}) are both
+  low-frequency classes, consistent with the aggregate rare-class result in Fig.~\ref{fig:rare-size}, but the
+  improvement is not uniform: several rare and mid-frequency classes lose ground, which the mean over thirds in
+  Fig.~\ref{fig:rare-size} does not show.}
+  \label{fig:per-class-delta}
+\end{figure}
+
+Fig.~\ref{fig:per-class-delta} makes the class-by-class picture behind that average visible: the gain is concentrated
+in a minority of classes with large swings rather than spread evenly, and a non-trivial number of classes,
+including some rare ones, are worse under the proposed model. A reader who needs guaranteed improvement on one
+specific disease should consult this per-class result rather than the dataset-wide or tertile averages.
 
 \subsection{Boundaries}
 Boundary F1 (3-pixel tolerance) rises only marginally, from 50.2\% to 50.7\%, and Boundary IoU from 21.3\% to
@@ -587,6 +648,7 @@ accounts for the discrepancy, it cannot explain the gain we report.
 \end{figure}
 
 %==============================================================================
+\clearpage
 \section{Discussion and limitations}
 \label{sec:discussion}
 %==============================================================================

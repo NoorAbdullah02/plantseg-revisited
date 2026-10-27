@@ -123,7 +123,7 @@ def boundary(test_dir, main, base):
 @block
 def ablation_bars(test_dir):
     T = load_test(test_dir)
-    rows = [(n[:2], n.endswith("_tta"), 100 * r["mIoU"], 100 * r["mAcc"]) for n, r in T.items() if "_s0_" in n]
+    rows = [(n[:2], n.endswith("_tta"), 100 * r["mIoU"], 100 * r["mAcc"]) for n, r in T.items() if re.match(r"^A\d_.*_s0_", n)]
     if not rows:
         raise FileNotFoundError("no test results")
     d = pd.DataFrame(rows, columns=["k", "tta", "mIoU", "mAcc"]).sort_values("k")
@@ -240,16 +240,32 @@ def robustness():
 @block
 def efficiency(test_dir):
     T = load_test(test_dir)
-    rows = [dict(run=n, latency_ms=r["latency_ms_mean"], params_M=r["n_params_M"], peak_mem_gb=r["peak_mem_gb"],
-                 mIoU=100 * r["mIoU"]) for n, r in T.items() if "_s0_" in n]
+    rows = [dict(run=n, tta=n.endswith("_tta"), latency_ms=r["latency_ms_mean"], params_M=r["n_params_M"],
+                 peak_mem_gb=r["peak_mem_gb"], mIoU=100 * r["mIoU"]) for n, r in T.items() if re.match(r"^A\d_.*_s0_", n)]
     d = pd.DataFrame(rows); d.to_csv(f"{TAB}/analysis_efficiency_test.csv", index=False)
-    fig, ax = plt.subplots(figsize=(6, 3.8))
+    fig, ax = plt.subplots(figsize=(7, 4.6))
+    seen = set()
     for _, r in d.iterrows():
-        ax.scatter(r.latency_ms, r.mIoU, s=r.params_M / 2, color=C[key(r.run)], alpha=0.8)
-        ax.annotate(r.run.replace("_s0", ""), (r.latency_ms, r.mIoU), fontsize=6, xytext=(3, 3), textcoords="offset points")
-    ax.set_xscale("log"); ax.set_xlabel("Latency per image (ms, RTX 5070, log)"); ax.set_ylabel("Test mIoU (%)")
-    ax.axhline(46.24, color=C["pub"], ls="--", lw=1)
-    ax.set_title("Accuracy vs inference cost (marker area ∝ params)", loc="left")
+        k = key(r.run)
+        marker = "o" if r.tta else "^"
+        lab = LABEL[k] if k not in seen else None
+        seen.add(k)
+        ax.scatter(r.latency_ms, r.mIoU, s=max(30, r.params_M / 1.3), color=C[k], alpha=0.85, marker=marker,
+                   edgecolors="white", linewidths=0.6, label=lab, zorder=3)
+    ax.set_xscale("log"); ax.set_xlabel("Latency per image (ms, RTX 5070, log scale)"); ax.set_ylabel("Test mIoU (%)")
+    ax.axhline(46.24, color=C["pub"], ls="--", lw=1.2, zorder=1, label="published ConvNeXt-L")
+    ax.set_title("Accuracy vs inference cost (marker area ∝ parameter count)", loc="left")
+    ax.set_ylim(top=ax.get_ylim()[1] + 4)
+    from matplotlib.lines import Line2D
+    model_handles = [Line2D([0], [0], marker="o", color="w", markerfacecolor=C[k], markersize=9, label=LABEL[k])
+                     for k in ["A0", "A1", "A2", "A3", "A4", "A5"]]
+    shape_handles = [Line2D([0], [0], marker="^", color="w", markerfacecolor="#52514e", markersize=9, label="single-scale"),
+                     Line2D([0], [0], marker="o", color="w", markerfacecolor="#52514e", markersize=9, label="+ TTA"),
+                     Line2D([0], [0], color=C["pub"], ls="--", lw=1.2, label="published ConvNeXt-L")]
+    h1 = ax.legend(handles=model_handles, loc="lower right", frameon=False, fontsize=8, title="Model (color)", title_fontsize=8)
+    ax.add_artist(h1)
+    ax.legend(handles=shape_handles, loc="upper left", bbox_to_anchor=(0.0, -0.18), frameon=False, fontsize=8,
+              title="Inference (shape) / reference (line)", title_fontsize=8, ncol=3)
     save(fig, "fig_efficiency")
 
 

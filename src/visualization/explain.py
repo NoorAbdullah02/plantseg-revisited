@@ -80,8 +80,9 @@ def main():
         man = man.sample(a.n, random_state=0).reset_index(drop=True)
     ds = PlantSegEval(man, tuple(cfg["data"]["scale"]))
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
-    fig, axs = plt.subplots(len(ds), 5, figsize=(15, 3 * len(ds)))
+    fig, axs = plt.subplots(len(ds), 5, figsize=(15, 3.3 * len(ds)))
     axs = np.atleast_2d(axs)
+    col_titles = ["Image", "Ground truth", "Prediction", "Seg-Grad-CAM", "Error map"]
     for i in range(len(ds)):
         x, y, stem = ds[i]
         x = x[None].cuda()
@@ -97,18 +98,25 @@ def main():
         gc = int(g[g > 0][0])
         cam_full = np.array(F.interpolate(torch.from_numpy(cam)[None, None], g.shape, mode="bilinear")[0, 0])
         img_full = np.array(F.interpolate(torch.from_numpy(img).permute(2, 0, 1)[None].float(), g.shape, mode="bilinear")[0].permute(1, 2, 0)).astype(np.uint8)
-        axs[i, 0].imshow(img_full); axs[i, 0].set_title(stem[:40], fontsize=7)
+        axs[i, 0].imshow(img_full)
+        axs[i, 0].set_ylabel(names[gc], fontsize=15, rotation=90, labelpad=10)
+        axs[i, 0].yaxis.label.set_visible(True)
         axs[i, 1].imshow(img_full); axs[i, 1].imshow(np.ma.masked_where(g == 0, g), alpha=0.5, cmap="autumn")
-        axs[i, 1].set_title(f"GT: {names[gc]}", fontsize=7)
         axs[i, 2].imshow(img_full); axs[i, 2].imshow(np.ma.masked_where(pred == 0, pred), alpha=0.5, cmap="winter")
         pcs = [names[k] for k in np.unique(pred) if k > 0][:2]
-        axs[i, 2].set_title("Pred: " + (", ".join(pcs) if pcs else "none"), fontsize=7)
+        axs[i, 2].set_xlabel("Pred: " + (", ".join(pcs) if pcs else "none"), fontsize=13)
         axs[i, 3].imshow(img_full); axs[i, 3].imshow(cam_full, alpha=0.5, cmap="jet")
-        axs[i, 3].set_title(f"Seg-Grad-CAM: {names[c]}", fontsize=7)
-        axs[i, 4].imshow(error_map(pred, g)); axs[i, 4].set_title("green ok | red missed | blue false | orange wrong disease", fontsize=6)
+        axs[i, 4].imshow(error_map(pred, g))
+        if i == 0:
+            for j, t in enumerate(col_titles):
+                axs[i, j].set_title(t, fontsize=17, pad=8)
         for ax in axs[i]:
-            ax.axis("off")
-    fig.tight_layout()
+            ax.set_xticks([]); ax.set_yticks([])
+            for s in ax.spines.values():
+                s.set_visible(False)
+    fig.suptitle("Error map colors: green = correct lesion, red = missed lesion, blue = false lesion, "
+                 "orange = lesion found but wrong disease", fontsize=14, y=1.0 - 0.012 * (6 / len(ds)))
+    fig.tight_layout(rect=[0, 0, 1, 0.985])
     fig.savefig(a.out + ".png", dpi=200); fig.savefig(a.out + ".pdf")
     print("saved", a.out)
 
