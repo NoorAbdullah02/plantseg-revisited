@@ -1,0 +1,40 @@
+Dear Editors-in-Chief,
+
+Please consider our manuscript, "Revisiting the PlantSeg Benchmark: A Leakage-Free Protocol and a Single-Disease
+Prior for In-the-Wild Multiclass Plant Disease Segmentation" (transferred to Smart Agricultural Technology as
+ATECH-D-26-04817, via Elsevier's Article Transfer Service from Computers and Electronics in Agriculture), for
+publication in Smart Agricultural Technology.
+
+PlantSeg is currently the largest public benchmark for in-the-wild, multiclass plant disease segmentation. Before
+building on its published 46.24% mIoU / 59.97% mAcc result, we audited the released benchmark and found three
+problems that affect how that number should be read: the official training configuration validates on the test
+split rather than a held-out validation set, 230 of 1,561 test images duplicate a training or validation image
+(some with conflicting labels), and 17 images are misaligned with their masks unless a loader corrects for EXIF
+rotation. We re-ran the benchmark under a leakage-free protocol (validation-only model selection fixed in advance,
+a single locked test evaluation, three-seed statistics) and added a small image-level disease-classification head
+that uses a property we verified directly in the data -- every PlantSeg image contains exactly one disease -- to
+assign a single, consistent disease label to every predicted lesion. This improves both mIoU and mAcc over our own
+matched baseline with statistical support, transfers to a second backbone, and holds under synthetic corruption and
+zero-shot cross-dataset transfer.
+
+Beyond the benchmark number, we report three checks aimed at the gap between a benchmark score and a deployable
+system: a zero-shot false-positive rate on 15,084 healthy leaves the model was never trained to see, a calibration
+and selective-prediction analysis showing when the model's own confidence can and cannot be trusted, and a
+severity-grading analysis that turns the predicted mask into an ordinal agreement score against the ground truth.
+We also report, as an honest negative result, a pre-registered hierarchical (disease-name x host) variant that did
+not beat the proposed model on validation. We believe this combination of a corrected benchmark, a leakage-free
+evaluation protocol, and measured (rather than assumed) deployment-facing behaviour fits Smart Agricultural
+Technology's scope of practical applications of smart systems in agriculture.
+
+This manuscript has not been published and is not under consideration elsewhere. All authors have approved the
+submission. We have no competing interests to declare. We release the duplicate/rotation lists, training and
+evaluation code, and full result tables so the corrected numbers can be reproduced and extended.
+
+Thank you for your consideration.
+
+Sincerely,
+Sheikh Noor Abdullah (corresponding author)
+A.B.M. Kabir Hossain
+Department of Information and Communication Engineering,
+Bangladesh Army University of Engineering & Technology (BAUET),
+Qadirabad Cantonment, Natore 6431, Bangladesh

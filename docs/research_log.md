@@ -166,3 +166,25 @@
   checks (healthy-leaf FP rate, calibration/selective-prediction, severity grading) to match the new journal's
   applied-technology scope. No results changed. The actual "Agree to Transfer" click on Editorial Manager is the
   corresponding author's action, not the assistant's.
+
+- 2026-12-08: Step 10 (ensemble distillation + 2 extra seeds) launched as an unattended pipeline. Added hard-label
+  distillation support to the training stack: `scripts/generate_ensemble_pseudolabels.py` precomputes TRAIN-split
+  pseudo-labels from the existing 3-seed A1 ensemble; `src/datasets/plantseg.py`'s `PlantSegTrain` optionally loads
+  and geometrically-transforms a teacher label alongside the real mask; `src/losses/losses.py` adds a `kd_w` cross-
+  entropy term against it. Chose hard-label (argmax) distillation over soft-KL on a stored probability distribution
+  because the full per-class probability map does not fit on disk at scale and an online 3-teacher forward pass
+  does not fit in 12 GB of GPU memory alongside a training student on this hardware. Generalized
+  `scripts/final_plan.py`'s family-name regex (matching the pattern already used in `summarize_final.py`) so the
+  new seed3/seed4 runs and the new `A1_distill` model fold into the existing automatic VAL-ranking and locked-test
+  pipeline without special-casing. 31/31 unit tests pass (one new test for the teacher-label dataset path).
+  Launched via `paper/Step10_distill_extra_seeds_pipeline.ipynb` (nohup, offline env vars, GPU-wait loop); not
+  finished as of this entry.
+
+- 2026-12-08: Numeric audit of the abstract/intro/conclusion against `results/tables/paper_tables.md` and the
+  underlying per-analysis JSONs: every headline number (46.24/59.97 published, 45.97/59.97 reproduced baseline,
+  48.42+-0.33/62.63+-1.24 proposed, +2.23/+3.46 bootstrap deltas, +1.89 ConvNeXt-B transfer, +6.0 mAcc rare,
+  +3.8 recall tiny lesions, 21/24 corruptions, +5.5 mIoU host-merge, ~64 mIoU ceiling with ~a tenth recovered,
+  7.58% healthy-leaf false positives rounded to "about 7%", 86.6%/98.3% severity agreement) traced to its source
+  table/JSON and confirmed exact -- no stale numbers found. Drafted `paper/latex/cover_letter.txt` for the ATECH
+  submission and swapped one paper keyword ("class imbalance" -> "precision agriculture") to better match ATECH's
+  indexing/scope.

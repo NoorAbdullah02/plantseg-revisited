@@ -6,24 +6,45 @@ literal pre-submission checklist: the placeholders only you can fill, and what a
 
 ## Next action (state as of 2026-12-08)
 
-**Steps 1-5 (A6), 7, 8, and 9 are now done.** A6 trained (3 seeds) and did not beat A1 on val (53.99 vs 54.69), so
-it is a negative ablation per the pre-declared rule; the locked test set was never touched for it. The healthy-leaf
+**COMPAG desk-rejected the manuscript** (no peer review; scope/novelty bar, not a technical objection) and offered
+an Article Transfer Service transfer. The corresponding author accepted transfer to **Smart Agricultural
+Technology** (ATECH-D-26-04817) — better scope fit than the other option offered, CiteScore 8.6 / IF 7.1, gold OA
+only (APC USD 2,110 list price, but Bangladesh is Research4Life Group A, so the APC should be fully waived).
+`main.tex`'s `\journal{}`, abstract, intro contributions, and conclusion were updated to foreground the three
+deployment-facing checks (ATECH's scope is practical technology applications), and the keyword list was adjusted.
+
+**Steps 1-5 (A6), 7, 8, and 9 are done.** A6 trained (3 seeds) and did not beat A1 on val (53.99 vs 54.69), so it is
+a negative ablation per the pre-declared rule; the locked test set was never touched for it. The healthy-leaf
 false-positive study, the calibration/selective-prediction study, and the severity-grading analysis are all done
-(val/zero-shot/post-hoc-on-locked-predictions only, no new test-set inference) and written into the paper. Paper
-compiles to 32 pages, 0 unresolved references, unit suite 30/30, every table and figure regenerated.
+(val/zero-shot/post-hoc-on-locked-predictions only, no new test-set inference) and written into the paper.
+
+**Step 10 (ensemble distillation + 2 extra seeds) is IN PROGRESS**, launched as an unattended pipeline
+(`paper/Step10_distill_extra_seeds_pipeline.ipynb`, same pattern as the earlier A6 pipeline): waits for the GPU,
+precomputes TRAIN-split pseudo-labels from the existing 3-seed A1 ensemble, smoke-tests the new distillation
+training path, then trains A0/A1 seed3+seed4 and the A1_distill student (~52 GPU-h total), evaluates once each on
+the locked test set, and regenerates every table/figure. Not finished as of this writing — check
+`logs/step10_pipeline.log` and `results/final/step10_pipeline_summary.json` for status.
+
+**Part C placeholders remaining**: the `[TODO -- repository URL]` line (the corresponding author has said they
+will provide this later, not now) and the account-level release actions below. CRediT, the generative-AI
+declaration, and Acknowledgements are all filled in. A cover letter addressed to Smart Agricultural Technology's
+editors is drafted at `paper/latex/cover_letter.txt`. Every number quoted in the abstract/intro/conclusion was
+re-checked against `results/tables/paper_tables.md` and the underlying JSONs in this pass — all exact, no drift.
 
 Remaining:
 - **Step 6** (loss-split sensitivity, 12 GPU-h): skipped for now. A6 already lost on the main go/no-go metric, so
   tuning a losing variant's hyperparameter is low expected value; only worth doing if a reviewer specifically asks
   about the 0.25/0.15 split.
-- **Step 10** (ensemble distillation 12 GPU-h + 5 seeds 40 GPU-h): skipped. Explicitly "only if the venue pushes on
-  deployment cost or variance" in the original plan; no such push yet, and the cost is high.
 - **Step 11** (release artifacts, no GPU, needed before submission): NOT done by the assistant. Making the
   repository public, hosting ~2.7 GB+ of model weights, and minting a Zenodo DOI snapshot are all account-level,
   public-facing actions that need the corresponding author's own action/credentials, not something to do
   autonomously.
-- **Part C placeholders**: CRediT role confirmation, `[TOOL NAME]` in the generative-AI declaration, the
-  `[TODO -- repository URL]` (depends on step 11), and acknowledgements. All still need the corresponding author.
+- **ATECH portal submission**: the corresponding author needs to open the "Edit Submission" wizard on
+  editorialmanager.com/ATECH and replace the carried-over (COMPAG-targeted) files with the current
+  `paper/latex/main.pdf`/`main.tex`/`highlights.txt`/`cover_letter.txt`, and update the abstract text field if the
+  portal stores it separately from the PDF. Also unconfirmed: ATECH's exact abstract word limit and whether a
+  graphical abstract is required — the journal's own "Guide for authors" page returned a 403 to automated fetches
+  in this pass, so this needs checking directly on the portal (logged-in access, unlike this assistant's tools).
 
 ---
 
