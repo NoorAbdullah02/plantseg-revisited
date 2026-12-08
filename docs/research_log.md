@@ -204,3 +204,11 @@
   narrowly to individuals who helped with language/writing/proofreading -- a soft mismatch, pending the
   corresponding author's call. Rebuilt the PDF (33 pages, 0 broken refs), re-ran pytest (31/31) and the humanize
   scan (clean), and rebuilt+MD5-verified `paper/plantseg-paper-latex.zip` against the new PDF.
+
+- 2026-12-08: Follow-up on the same pass -- corresponding author confirmed no funding to report and that the
+  AI-declaration text is accurate as written. Removed the Acknowledgements section: it only fits ATECH's narrow
+  scope (individuals who helped with language/writing/proofreading), that's already covered by the AI declaration,
+  and there was no other individual to credit, so an institutional thank-you didn't belong there. PDF rebuilt (32
+  pages, 0 broken refs), pytest 31/31, zip rebuilt and MD5-verified again. The Competing Interests declaration
+  still needs a separate Elsevier online-tool step (declarations.elsevier.com) at submission -- a portal action
+  only the corresponding author can do, producing a Word document to upload; not something fixable in `main.tex`.

@@ -40,11 +40,18 @@ guide's exact required wording ("...in the manuscript preparation process", not 
 Two items are **not** fixable in `main.tex` and need the corresponding author's own portal action at submission:
 the Declaration of Competing Interests must also be completed via Elsevier's separate online tool
 (`declarations.elsevier.com`), which produces a Word document to upload; and a Graphical Abstract is "encouraged"
-but not required — not created, since it wasn't requested. The Acknowledgements text (thanking the department for
-institutional support) is a soft mismatch against the guide's narrower scope (individuals who helped with
-language/writing/proofreading) — flagged, not changed, pending the corresponding author's call.
+but not required — not created, since it wasn't requested.
 PDF rebuilt (33 pages, 0 broken refs), pytest 31/31, humanize scan clean, zip rebuilt and MD5-verified against the
 new PDF.
+
+**Follow-up pass (2026-12-08, same day)**: the corresponding author confirmed no funding to report and that the
+AI-declaration text (Claude used for writing help) is accurate as written. The Acknowledgements section was
+**removed** — it only fit ATECH's narrow scope (individuals who helped with language/writing/proofreading), which
+is already covered by the AI declaration, and there was no other individual to credit; PDF is now 32 pages, 0
+broken refs, pytest still 31/31, zip rebuilt and MD5-verified again. The Competing Interests online-tool step
+(`declarations.elsevier.com`) remains a portal action only the corresponding author can do — it needs their own
+Elsevier EditorialManager login at submission time and produces a Word document to upload; it cannot be completed
+from this repository.
 
 Remaining:
 - **Step 6** (loss-split sensitivity, 12 GPU-h): skipped for now. A6 already lost on the main go/no-go metric, so
