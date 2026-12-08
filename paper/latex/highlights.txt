@@ -1,0 +1,7 @@
+Highlights (each bullet <=85 characters, Elsevier format)
+
+- PlantSeg v7 audit finds a test-split validation bug, 230 duplicate images, EXIF bugs.
+- Leakage-free protocol: validation-only selection, one locked test pass, 3-seed stats.
+- Single-disease image head improves mIoU +2.2 and mAcc +2.7 over a matched baseline.
+- Corrected leaderboard: several published PlantSeg baselines were under-trained.
+- Healthy-leaf, calibration, and severity checks measure real deployment behaviour.

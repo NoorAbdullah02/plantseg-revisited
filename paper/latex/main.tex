@@ -25,7 +25,7 @@
 \usepackage{hyperref}
 \hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
 
-\journal{Computers and Electronics in Agriculture}
+\journal{Smart Agricultural Technology}
 
 \begin{document}
 
@@ -70,8 +70,12 @@ remaining confusions are dominated by the same pathogen appearing on related hos
 localisation failures, and two post-hoc analyses of the locked predictions make that quantitative: merging the
 disease labels that differ only in host raises the baseline by 5.5 mIoU, and giving each model the true image
 disease while keeping its own lesion mask puts the ceiling of those masks near 64 mIoU, of which the proposed
-method recovers about a tenth. We release the duplicate and rotation lists, the training and evaluation code, and the full
-result tables so the corrected numbers can be reproduced and extended.
+method recovers about a tenth. Beyond the benchmark number, we measure three properties that matter for actually
+deploying such a model in the field: it predicts a lesion on about 7\% of 15{,}084 healthy leaves it was never trained
+to see, its confidence is a reliable ranking signal but a poor abstention signal (the most-confident predictions are
+not the most trustworthy ones), and its predicted mask agrees with the ground truth on an ordinal disease-severity
+scale 86.6\% of the time exactly and 98.3\% within one grade. We release the duplicate and rotation lists, the
+training and evaluation code, and the full result tables so the corrected numbers can be reproduced and extended.
 \end{abstract}
 
 \begin{keyword}
@@ -151,7 +155,13 @@ In summary, this paper contributes:
   \item A corrected leaderboard and a battery of analyses: rare-class and lesion-size stratification, robustness
         to eight corruption types, zero-shot transfer to an independent rice-disease dataset, per-host and
         per-source breakdowns, and Seg-Grad-CAM visual explanations. None of these, to our knowledge, has been
-        reported for PlantSeg before.
+        reported for PlantSeg before; and
+  \item Three deployment-facing checks, all measured rather than assumed: a zero-shot false-positive rate on
+        15{,}084 healthy leaves outside the training distribution, a calibration and selective-prediction analysis
+        showing when the model's own confidence can and cannot be trusted, and a severity-grading analysis that
+        turns the predicted mask into an ordinal agreement score against the ground truth. We also report, as an
+        honest negative result rather than omitting it, a pre-registered hierarchical (disease-name $\times$ host)
+        variant that did not beat the proposed model on validation.
 \end{enumerate}
 
 %==============================================================================
@@ -705,6 +715,8 @@ their clean-image accuracy and the difference is within noise.
   \label{fig:robustness}
 \end{figure}
 
+\FloatBarrier
+
 \subsection{Cross-dataset transfer}
 Neither PlantSeg nor any dataset we are aware of shares its 115-class taxonomy with another public plant-disease
 segmentation dataset, so a like-for-like multiclass transfer test is not possible. We instead evaluate zero-shot
@@ -741,9 +753,8 @@ returns to as a natural next step rather than something this paper solves.
   \label{fig:confusion}
 \end{figure}
 
-Per-host results (Fig.~\ref{fig:per-host}) and per-image-source results (Fig.~\ref{fig:image-source}, grouped by the
-Baidu, Bing, and Google provenance tags present in PlantSeg's filenames) both show the proposed model improving over
-the baseline fairly uniformly; we found no host or source for which the proposed model is meaningfully worse.
+Per-host results (Fig.~\ref{fig:per-host}) show the proposed model improving over the baseline fairly uniformly
+across plant hosts; we found no host for which the proposed model is meaningfully worse.
 
 \begin{figure}[htbp]
   \centering
@@ -751,6 +762,12 @@ the baseline fairly uniformly; we found no host or source for which the proposed
   \caption{Mean class IoU by plant host, baseline vs.\ proposed model, test set, sorted by baseline IoU.}
   \label{fig:per-host}
 \end{figure}
+
+\FloatBarrier
+
+Per-image-source results (Fig.~\ref{fig:image-source}, grouped by the Baidu, Bing, and Google provenance tags
+present in PlantSeg's filenames) show the same pattern: no source for which the proposed model is meaningfully
+worse than the baseline.
 
 \begin{figure}[htbp]
   \centering
@@ -760,6 +777,8 @@ the baseline fairly uniformly; we found no host or source for which the proposed
   licensing, which PlantSeg's own metadata records separately.}
   \label{fig:image-source}
 \end{figure}
+
+\FloatBarrier
 
 \subsection{Qualitative examples and efficiency}
 Fig.~\ref{fig:success} shows Seg-Grad-CAM~\citep{vinogradova2020seggradcam} attributions for successful test
@@ -948,8 +967,14 @@ dataset property we verified directly, improves both mIoU and mAcc over this bas
 transfers to a second, smaller backbone, holds on a duplicate-free test subset, survives most of a battery of
 synthetic corruptions, and partially transfers zero-shot to an unrelated rice-disease dataset. A corrected
 leaderboard shows that several previously published PlantSeg baselines, not only our own, were under-trained rather
-than at their architectural ceiling. We release the audit lists, code, and full result tables so that the corrected
-numbers in this paper, and not only its headline claim, can be checked and built on.
+than at their architectural ceiling. Three further checks, aimed squarely at the gap between a benchmark number and
+a deployable system, give a consistent and honest picture rather than a flattering one: the model hallucinates a
+lesion on about 7\% of healthy leaves it was never trained to see, its own confidence can be trusted to rank which
+disease is present but not whether a disease is present at all, and its predicted mask agrees with the ground truth
+on an ordinal severity scale 86.6\% of the time exactly and 98.3\% within one grade. A pre-registered hierarchical
+(disease-name $\times$ host) variant of the method, tested under the same validation-only rule, did not beat the
+proposed model and is reported as a negative result. We release the audit lists, code, and full result tables so
+that the corrected numbers in this paper, and not only its headline claim, can be checked and built on.
 
 % TODO: confirm the CRediT split below with both authors before submission (roles are a factual claim, not wording).
 \section*{CRediT authorship contribution statement}

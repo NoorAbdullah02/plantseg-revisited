@@ -154,3 +154,15 @@
   within-1-bin 98.2%/98.3%, quadratic-weighted kappa 0.63/0.64. Written into the paper (sec:discussion,
   Fig. fig_severity_grading). Decided to skip steps 6 and 10 for now (low value / high cost given A6 already lost
   on val); step 11 (public repo, weights, DOI) needs the corresponding author, not the assistant.
+
+- 2026-12-08: COMPAG desk-rejected the manuscript (Manuscript COMPAG-D-26-11799; Editor-in-Chief Francesco
+  Marinello: "limited advancement in terms of approach and performances compared to previous literature" for
+  COMPAG's specific bar; no peer review occurred). Elsevier offered an Article Transfer Service (ATS) transfer to
+  either "Innovations in Industrial Crops and Processing" (poor scope fit -- bioactive compounds/crop processing
+  chemistry) or "Smart Agricultural Technology" (COMPAG's own spin-off journal, scope = practical applications of
+  smart systems/computing in agriculture; CiteScore 8.6, Impact Factor 7.1 per ScienceDirect; gold OA only, APC
+  USD 2,110). Decided (with corresponding author) to retarget Smart Agricultural Technology: updated
+  paper/latex/main.tex's \journal{} line and added one abstract sentence foregrounding the three deployment-facing
+  checks (healthy-leaf FP rate, calibration/selective-prediction, severity grading) to match the new journal's
+  applied-technology scope. No results changed. The actual "Agree to Transfer" click on Editorial Manager is the
+  corresponding author's action, not the assistant's.
