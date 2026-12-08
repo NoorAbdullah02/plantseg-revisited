@@ -6,13 +6,24 @@ literal pre-submission checklist: the placeholders only you can fill, and what a
 
 ## Next action (state as of 2026-12-08)
 
-**Steps 1-5 (A6) and step 7 and step 8 are now done.** A6 trained (3 seeds) and did not beat A1 on val (53.99 vs
-54.69), so it is a negative ablation per the pre-declared rule; the locked test set was never touched for it. The
-healthy-leaf false-positive study and the calibration/selective-prediction study are both done (val/zero-shot only)
-and written into the paper. Paper compiles to 31 pages, 0 unresolved references, unit suite 30/30, every table and
-figure regenerated. Remaining optional items: steps 6, 9, 10 (all optional/val-only), step 11 (release artifacts,
-no GPU, needed before submission), and the Part C placeholders (repository URL, tool-name declaration,
-acknowledgements).
+**Steps 1-5 (A6), 7, 8, and 9 are now done.** A6 trained (3 seeds) and did not beat A1 on val (53.99 vs 54.69), so
+it is a negative ablation per the pre-declared rule; the locked test set was never touched for it. The healthy-leaf
+false-positive study, the calibration/selective-prediction study, and the severity-grading analysis are all done
+(val/zero-shot/post-hoc-on-locked-predictions only, no new test-set inference) and written into the paper. Paper
+compiles to 32 pages, 0 unresolved references, unit suite 30/30, every table and figure regenerated.
+
+Remaining:
+- **Step 6** (loss-split sensitivity, 12 GPU-h): skipped for now. A6 already lost on the main go/no-go metric, so
+  tuning a losing variant's hyperparameter is low expected value; only worth doing if a reviewer specifically asks
+  about the 0.25/0.15 split.
+- **Step 10** (ensemble distillation 12 GPU-h + 5 seeds 40 GPU-h): skipped. Explicitly "only if the venue pushes on
+  deployment cost or variance" in the original plan; no such push yet, and the cost is high.
+- **Step 11** (release artifacts, no GPU, needed before submission): NOT done by the assistant. Making the
+  repository public, hosting ~2.7 GB+ of model weights, and minting a Zenodo DOI snapshot are all account-level,
+  public-facing actions that need the corresponding author's own action/credentials, not something to do
+  autonomously.
+- **Part C placeholders**: CRediT role confirmation, `[TOOL NAME]` in the generative-AI declaration, the
+  `[TODO -- repository URL]` (depends on step 11), and acknowledgements. All still need the corresponding author.
 
 ---
 
@@ -162,9 +173,17 @@ pixels clustering near confidence 1.0); A1's image classifier is worse calibrate
 healthy-leaf finding, its confidence IS a usable (if imperfect) signal here: the most-confident 20-30% of
 validation images reach ~92-93% disease accuracy vs 81.6% overall.
 
-### Step 9 — severity grading from the predicted mask (~1 GPU-h, inference only)
-Bin lesion area into severity levels and report ±1-bin agreement and weighted κ against the ground-truth masks.
-Turns the segmentation result into a decision-support claim without touching the benchmark metric.
+### Step 9 — severity grading from the predicted mask — DONE (2026-12-08)
+Done as a true post-hoc re-analysis of the already-locked test predictions (no new inference at all, 0 extra
+GPU-hours): `scripts/severity_grading.py` reads `results/final/test/*/per_image.csv`'s existing `stats` column
+(per-class [intersection, pred_count, gt_count], already saved by the single locked test evaluation), sums it into
+per-image predicted/ground-truth lesion-area fractions, and bins both into the same four size categories already
+used for the lesion-size distribution (tiny/small/medium/large). Results:
+`results/tables/severity_grading_{A0,A1}.json`, `results/tables/severity_confusion_{A0,A1}.csv`,
+`results/figures/paper/fig_severity_grading.{png,pdf}`. Written into the paper in `sec:discussion`, right after the
+calibration paragraph. Headline numbers: exact bin agreement 85.6% (A0) / 86.6% (A1), within-1-bin 98.2%/98.3%,
+quadratic-weighted Cohen's kappa 0.63/0.64 ("substantial" on the Landis-Koch scale); disagreement concentrates in
+adjacent bins near the medium/large boundary, matching the dataset's own lesion-size skew.
 
 ### Step 10 — optional: ensemble distillation (12 GPU-h) and 5 seeds (40 GPU-h)
 Only if the venue pushes on deployment cost or on variance. Distillation closes the 48.76 → 49.19 gap at single-model

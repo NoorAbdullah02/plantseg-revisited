@@ -474,6 +474,37 @@ def calibration_study():
     pd.DataFrame(rows).to_csv(f"{TAB}/table_calibration.csv", index=False)
 
 
+@block
+def severity_grading():
+    """Part B step 9: severity-bin agreement, post-hoc from the locked test predictions (no new inference)."""
+    a0 = json.load(open(f"{TAB}/severity_grading_A0.json"))
+    a1 = json.load(open(f"{TAB}/severity_grading_A1.json"))
+
+    fig, axs = plt.subplots(1, 2, figsize=(9, 3.8))
+    for ax, tag, d in zip(axs, ("A0", "A1"), (a0, a1)):
+        cm = pd.read_csv(f"{TAB}/severity_confusion_{tag}.csv", index_col=0).reindex(
+            index=d["bin_labels"], columns=d["bin_labels"], fill_value=0)
+        row_norm = cm.div(cm.sum(axis=1).replace(0, 1), axis=0)
+        im = ax.imshow(row_norm.values, cmap="Blues", vmin=0, vmax=1)
+        for r in range(len(d["bin_labels"])):
+            for c in range(len(d["bin_labels"])):
+                v = cm.values[r, c]
+                if v:
+                    ax.text(c, r, str(v), ha="center", va="center",
+                            fontsize=8, color="white" if row_norm.values[r, c] > 0.5 else "#2b2a27")
+        ax.set_xticks(range(len(d["bin_labels"]))); ax.set_xticklabels(d["bin_labels"], fontsize=8)
+        ax.set_yticks(range(len(d["bin_labels"]))); ax.set_yticklabels(d["bin_labels"], fontsize=8)
+        ax.set_xlabel("Predicted severity"); ax.set_ylabel("Ground-truth severity")
+        ax.set_title(f"{LABEL[tag]}\nweighted $\\kappa$={d['quadratic_weighted_kappa']:.2f}, "
+                     f"±1-bin={100 * d['within_1_bin_agreement']:.1f}%", loc="left", fontsize=9)
+        ax.grid(False)
+    save(fig, "fig_severity_grading")
+
+    rows = [{k: v for k, v in d.items() if k not in ("bin_labels", "gt_bin_counts", "pred_bin_counts")}
+            for d in (a0, a1)]
+    pd.DataFrame(rows).to_csv(f"{TAB}/table_severity_grading.csv", index=False)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--test_dir", default="results/final/test")
@@ -488,6 +519,7 @@ def main():
     per_class_and_host(a.test_dir, a.main, a.base); rare_and_size(a.test_dir, a.main, a.base)
     confusions(a.test_dir, a.main); source_shift(a.test_dir, a.main, a.base)
     robustness(); efficiency(a.test_dir); cross_dataset(); healthy_leaf_study(); calibration_study()
+    severity_grading()
 
 
 if __name__ == "__main__":

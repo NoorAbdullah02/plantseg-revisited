@@ -1,0 +1,28 @@
+{
+  "tag": "A1",
+  "run": "A1_clshead_s0_tta",
+  "n_images": 1331,
+  "bin_labels": [
+    "tiny",
+    "small",
+    "medium",
+    "large"
+  ],
+  "exact_agreement": 0.8662659654395192,
+  "within_1_bin_agreement": 0.9827197595792637,
+  "quadratic_weighted_kappa": 0.6404667560454839,
+  "linear_weighted_kappa": 0.6295134244057995,
+  "unweighted_kappa": 0.6187522931055569,
+  "gt_bin_counts": [
+    1,
+    38,
+    233,
+    1059
+  ],
+  "pred_bin_counts": [
+    13,
+    44,
+    243,
+    1031
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "tag": "A0",
+  "run": "A0_baseline_s0_tta",
+  "n_images": 1331,
+  "bin_labels": [
+    "tiny",
+    "small",
+    "medium",
+    "large"
+  ],
+  "exact_agreement": 0.8557475582268971,
+  "within_1_bin_agreement": 0.9819684447783621,
+  "quadratic_weighted_kappa": 0.6261201408203432,
+  "linear_weighted_kappa": 0.6203148082115022,
+  "unweighted_kappa": 0.6096547636867975,
+  "gt_bin_counts": [
+    1,
+    38,
+    233,
+    1059
+  ],
+  "pred_bin_counts": [
+    16,
+    50,
+    272,
+    993
+  ]
+}

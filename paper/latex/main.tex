@@ -880,6 +880,29 @@ needed upstream of it.
 
 \FloatBarrier
 
+A predicted mask also supports a claim a flat benchmark metric does not: how severely a leaf is affected, not just
+which disease it has. We bin each image's total lesion area, predicted and ground-truth, into the same four size
+categories already used for the lesion-size distribution (Fig.~\ref{fig:dataset-composition}: tiny under 0.1\%
+of the leaf, small 0.1--1\%, medium 1--5\%, large over 5\%), then treat the four bins as an ordinal severity scale
+and ask how well the predicted bin agrees with the ground-truth one. This is a post-hoc re-analysis of the locked
+test predictions already used in Table~\ref{tab:ceiling}, not a new inference run, so it costs nothing against
+the single-test-evaluation budget. Exact severity-bin agreement is 85.6\% for A0 and 86.6\% for A1, rising to 98.2\%
+and 98.3\% within one bin; the quadratic-weighted Cohen's $\kappa$ against the ground-truth bin is 0.63 (A0) and 0.64
+(A1), ``substantial'' agreement on the conventional scale \citep{landis1977kappa}. Fig.~\ref{fig:severity-grading}
+shows where the disagreement concentrates: almost all of it is adjacent-bin confusion around the medium/large
+boundary (PlantSeg's own lesion-size distribution is heavily skewed toward large lesions, Fig.~\ref{fig:dataset-composition}),
+not a mask that is right about the disease but wrong about the leaf's condition.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures_png/fig_severity_grading.png}
+  \caption{Severity-bin agreement on the locked test set (row-normalised; cell counts are raw image counts).
+  Disagreement is concentrated in adjacent bins near the medium/large boundary for both models.}
+  \label{fig:severity-grading}
+\end{figure}
+
+\FloatBarrier
+
 Cross-dataset evaluation in this paper is binary only, because no other public dataset we found shares PlantSeg's
 115-class taxonomy closely enough to support a genuine multiclass transfer test; building or aligning such a dataset
 would let the field evaluate generalisation the way image classification benchmarks routinely do, and we think it is

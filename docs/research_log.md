@@ -146,3 +146,11 @@
   set by near-certain background predictions). A1's image classifier is worse calibrated (ECE 10.8%) but, unlike
   the healthy-leaf finding, its confidence is a usable signal here: most-confident 20-30% of val images reach
   ~92-93% disease accuracy vs 81.6% overall. Written into the paper (sec:discussion, Fig. fig_calibration).
+
+- 2026-12-08: severity grading (Part B step 9) done as a true post-hoc re-analysis of the already-locked test
+  predictions (0 new inference, 0 extra GPU-hours): per-image lesion-area fractions recomputed from the existing
+  `stats` column already saved in results/final/test/*/per_image.csv, binned into the same tiny/small/medium/large
+  categories used for the lesion-size distribution. Exact severity-bin agreement 85.6% (A0) / 86.6% (A1),
+  within-1-bin 98.2%/98.3%, quadratic-weighted kappa 0.63/0.64. Written into the paper (sec:discussion,
+  Fig. fig_severity_grading). Decided to skip steps 6 and 10 for now (low value / high cost given A6 already lost
+  on val); step 11 (public repo, weights, DOI) needs the corresponding author, not the assistant.
