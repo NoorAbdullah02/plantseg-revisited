@@ -408,6 +408,72 @@ def healthy_leaf_study():
     pd.DataFrame(rows).to_csv(f"{TAB}/table_healthy_leaf_study.csv", index=False)
 
 
+def _coarsen_reliability(diagram, n_coarse=10, min_frac=0.001):
+    """Re-aggregate a fine-bin reliability diagram (results/tables/calibration_*.json) into n_coarse bins for a
+    legible plot, weighting each coarse bin's accuracy/confidence by pixel (or image) count. Bins with fewer than
+    `min_frac` of the total mass are dropped (NaN) rather than plotted: confidence concentrates near 1.0, so the
+    low-confidence bins can hold a few hundred pixels out of hundreds of millions, and plotting their accuracy as
+    a point estimate is noise, not signal."""
+    d = pd.DataFrame(diagram)
+    d["coarse"] = (d.bin_lo * n_coarse).astype(int).clip(0, n_coarse - 1)
+    g = d.groupby("coarse").apply(lambda s: pd.Series(dict(
+        n=s.n.sum(),
+        accuracy=np.average(s.accuracy, weights=s.n) if s.n.sum() else 0,
+        mean_confidence=np.average(s.mean_confidence, weights=s.n) if s.n.sum() else 0)), include_groups=False)
+    g = g.reindex(range(n_coarse), fill_value=0)
+    g.loc[g.n < min_frac * g.n.sum(), ["accuracy", "mean_confidence"]] = np.nan
+    return g
+
+
+@block
+def calibration_study():
+    """Part B step 8: pixel- and image-level calibration on VAL (deliberately not test; see
+    scripts/calibration_study.py's docstring for why)."""
+    a0 = json.load(open(f"{TAB}/calibration_A0.json"))
+    a1 = json.load(open(f"{TAB}/calibration_A1.json"))
+
+    fig, axs = plt.subplots(1, 3, figsize=(13.5, 3.6))
+
+    ax = axs[0]
+    for tag, d, color in (("A0", a0, C["A0"]), ("A1", a1, C["A1"])):
+        g = _coarsen_reliability(d["pixel"]["reliability_diagram"])
+        ax.plot(g.mean_confidence, g.accuracy, marker="o", color=color, lw=1.8,
+                label=f"{tag} (pixel, ECE={d['pixel']['ece']:.3f})")
+    gi = _coarsen_reliability(a1["image"]["reliability_diagram"])
+    ax.plot(gi.mean_confidence, gi.accuracy, marker="s", color=C["A2"], lw=1.8, ls="--",
+            label=f"A1 (image, ECE={a1['image']['ece']:.3f})")
+    ax.plot([0, 1], [0, 1], color="#bdbcb6", lw=1, ls=":")
+    ax.set_xlabel("Mean predicted confidence"); ax.set_ylabel("Accuracy")
+    ax.set_title("Reliability diagram (VAL)", loc="left", fontsize=10)
+    ax.legend(frameon=False, fontsize=7, loc="lower right")
+
+    ax = axs[1]
+    for tag, d, color in (("A0", a0, C["A0"]), ("A1", a1, C["A1"])):
+        cu = pd.DataFrame(d["pixel"]["coverage_curve"])
+        ax.plot(100 * cu.coverage, 100 * cu.accuracy, marker="o", color=color, lw=1.8, label=tag)
+    ax.set_xlabel("Coverage: % of pixels kept, most confident first")
+    ax.set_ylabel("Accuracy among kept pixels (%)")
+    ax.set_title("Pixel selective prediction", loc="left", fontsize=10)
+    ax.invert_xaxis(); ax.legend(frameon=False, fontsize=8)
+
+    ax = axs[2]
+    cu = pd.DataFrame(a1["image"]["coverage_curve"])
+    ax.plot(100 * cu.coverage, 100 * cu.accuracy, marker="o", color=C["A1"], lw=1.8)
+    ax.axhline(100 * a1["image"]["overall_accuracy"], color="#bdbcb6", lw=1, ls=":")
+    ax.set_xlabel("Coverage: % of images kept, most confident first")
+    ax.set_ylabel("Image disease accuracy among kept images (%)")
+    ax.set_title("Image selective prediction (A1)", loc="left", fontsize=10)
+    ax.invert_xaxis()
+    save(fig, "fig_calibration")
+
+    rows = []
+    for tag, d in (("A0", a0), ("A1", a1)):
+        rows.append(dict(tag=tag, level="pixel", ece=d["pixel"]["ece"], n=d["pixel"]["n_total"]))
+    rows.append(dict(tag="A1", level="image", ece=a1["image"]["ece"], n=a1["image"]["n_total"],
+                      overall_accuracy=a1["image"]["overall_accuracy"]))
+    pd.DataFrame(rows).to_csv(f"{TAB}/table_calibration.csv", index=False)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--test_dir", default="results/final/test")
@@ -421,7 +487,7 @@ def main():
     dataset_composition(); image_source_bar(); lesion_size_composition(); confusion_bar(a.test_dir, a.main)
     per_class_and_host(a.test_dir, a.main, a.base); rare_and_size(a.test_dir, a.main, a.base)
     confusions(a.test_dir, a.main); source_shift(a.test_dir, a.main, a.base)
-    robustness(); efficiency(a.test_dir); cross_dataset(); healthy_leaf_study()
+    robustness(); efficiency(a.test_dir); cross_dataset(); healthy_leaf_study(); calibration_study()
 
 
 if __name__ == "__main__":

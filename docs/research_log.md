@@ -139,3 +139,10 @@
   (most-confident 10% of predictions has a HIGHER false-positive rate, 44.8%, than the unrestricted set). Written
   into the paper (sec:discussion, Fig. fig_healthy_leaf_study). No training; val-equivalent (no GT labels exist for
   these images, so the locked test split was never touched).
+
+- 2026-12-08: calibration / selective-prediction study (Part B step 8) run on VAL (deliberately not test, to avoid
+  a second touch of the locked test set purely to capture a quantity the locked run never recorded). Pixel-level
+  ECE: A0 5.9%, A1 5.3%; both plateau near 98.5% accuracy once the 60% least-confident pixels are dropped (floor
+  set by near-certain background predictions). A1's image classifier is worse calibrated (ECE 10.8%) but, unlike
+  the healthy-leaf finding, its confidence is a usable signal here: most-confident 20-30% of val images reach
+  ~92-93% disease accuracy vs 81.6% overall. Written into the paper (sec:discussion, Fig. fig_calibration).

@@ -4,22 +4,15 @@ One file, three parts. Part A is the fresh-eyes review of the P1 change. Part B 
 running** to make the paper as strong as it can be, in order, with cost and a stop/go rule for each. Part C is the
 literal pre-submission checklist: the placeholders only you can fill, and what a reviewer will still flag.
 
-## Next action (state as of 2026-12-06)
+## Next action (state as of 2026-12-08)
 
-**Only one thing is still to be run: the three A6 training seeds (Part B, steps 1-4).** Everything else in the writing
-path is finished: the paper compiles to 29 pages with 0 unresolved references, author metadata is filled, unit suite is
-30/30, and the two new analyses plus every table and figure are regenerated.
-
-Snapshot measured on this machine on 2026-12-06:
-
-| Resource | State | Consequence |
-|---|---|---|
-| GPU | RTX 5070, 12,227 MiB total, **9,557 MiB used, 2,670 MiB free** (two `miniforge3/envs/ml` python processes hold 4.1 GB + 4.3 GB) | a convnext_large 40k run needs ~10 GB; **free those processes first**, nothing can train before that |
-| Disk | 50 GB free on `/` (92 % used); `checkpoints/` already 57 GB | ~7 GB of checkpoints per A6 seed; delete `last.pth` after each seed finishes to stay safe |
-| Measured run time | A1 seed1 18:01 → 02:58 (8.9 h), A1 seed2 11:55 → 20:52 (9.0 h) | 3 A6 seeds ≈ **27 GPU-hours**; val sweeps ≈ 1 h each |
-
-Status of the repo: test split not touched since the locked evaluation; P1 (A6) implemented, unit-tested and
-smoke-tested but **not trained**.
+**Steps 1-5 (A6) and step 7 and step 8 are now done.** A6 trained (3 seeds) and did not beat A1 on val (53.99 vs
+54.69), so it is a negative ablation per the pre-declared rule; the locked test set was never touched for it. The
+healthy-leaf false-positive study and the calibration/selective-prediction study are both done (val/zero-shot only)
+and written into the paper. Paper compiles to 31 pages, 0 unresolved references, unit suite 30/30, every table and
+figure regenerated. Remaining optional items: steps 6, 9, 10 (all optional/val-only), step 11 (release artifacts,
+no GPU, needed before submission), and the Part C placeholders (repository URL, tool-name declaration,
+acknowledgements).
 
 ---
 
@@ -156,10 +149,18 @@ limitation). Headline numbers: both models hallucinate a >1%-area lesion on ~7% 
 7.58%); Tomato is the outlier host (A1: 37.8%); the classifier's own confidence is NOT a usable abstention signal
 (restricting to its most-confident 10% of predictions raises the false-positive rate to 44.8%, the wrong direction).
 
-### Step 8 — calibration / selective prediction (~1 GPU-h, inference only)
-Save per-image probabilities for A0/A1 (a `--dump_probs`-style addition to `src/evaluation/evaluate.py`), then plot a
-reliability diagram, ECE, and accuracy at 80/90/95 % coverage. Answers "when does the system know it does not know",
-which is what an applied reviewer actually cares about.
+### Step 8 — calibration / selective prediction — DONE (2026-12-08)
+Ran on VAL (not test: needs a per-pixel/per-image confidence value the locked test evaluation never recorded; see
+the docstring in `scripts/calibration_study.py` for why that's deliberate, not an oversight). Script:
+`scripts/calibration_study.py` (pixel-level reliability diagram + ECE + coverage curve for A0/A1; image-level
+classifier calibration for A1 only, since A0 has no classification head). Results:
+`results/tables/calibration_{A0,A1}.json`, `results/tables/table_calibration.csv`,
+`results/figures/paper/fig_calibration.{png,pdf}`. Written into the paper in `sec:discussion`, right after the
+healthy-leaf paragraph (new Fig.~\ref{fig:calibration}). Headline numbers: pixel ECE 5.9% (A0) / 5.3% (A1), both
+plateau near 98.5% accuracy once the 60% least-confident pixels are dropped (the floor is set by background
+pixels clustering near confidence 1.0); A1's image classifier is worse calibrated (ECE 10.8%) but, unlike the
+healthy-leaf finding, its confidence IS a usable (if imperfect) signal here: the most-confident 20-30% of
+validation images reach ~92-93% disease accuracy vs 81.6% overall.
 
 ### Step 9 — severity grading from the predicted mask (~1 GPU-h, inference only)
 Bin lesion area into severity levels and report ±1-bin agreement and weighted κ against the ground-truth masks.

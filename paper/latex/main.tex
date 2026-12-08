@@ -852,6 +852,34 @@ the classification head's own confidence as a stand-in for one.
 
 \FloatBarrier
 
+A related question is not just whether the model is wrong, but whether it knows it: can its own confidence flag the
+predictions worth checking by hand? We measured this on validation, deliberately rather than on the locked test set,
+since it needs a per-pixel and per-image confidence value the single locked test evaluation never recorded, and nothing
+here is retrained or reselected (Fig.~\ref{fig:calibration}). At the pixel level, both models are reasonably
+calibrated (expected calibration error 5.9\% for A0, 5.3\% for A1) and restricting to the most confident 60\% of
+pixels raises accuracy from around 89--90\% to a plateau near 98.5\%, with the two models tracking each other closely;
+the plateau starts at 60\%, not lower, because background pixels, the majority class, are predicted with confidence
+clustered near 1.0 and cannot be split further by a confidence threshold. A1's image-level disease classifier is
+worse calibrated (ECE 10.8\%, roughly double the pixel-level figure) and, unlike the healthy-leaf result in the
+previous paragraph where its confidence was actively misleading, here it is a usable if imperfect signal: restricting
+to the 20--30\% of validation images where the classifier is most confident raises image-level disease accuracy from
+81.6\% (all images) to around 92--93\%. Put together with the healthy-leaf result, this gives a consistent picture for
+a deployed system: the classifier's confidence is informative about which disease is present once a diseased image is
+assumed, but it is not a general-purpose ``is anything wrong here'' signal, and a separate healthy/no-disease check is
+needed upstream of it.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures_png/fig_calibration.png}
+  \caption{Calibration on validation (no training, no test access). Left: reliability diagrams (coarse bins with
+  under 0.1\% of the pixel or image mass are omitted as noise, not signal). Middle: pixel-level accuracy as the
+  least confident pixels are dropped; both models plateau once the majority background class is excluded. Right:
+  A1's image-level disease accuracy as the least confident images are dropped.}
+  \label{fig:calibration}
+\end{figure}
+
+\FloatBarrier
+
 Cross-dataset evaluation in this paper is binary only, because no other public dataset we found shares PlantSeg's
 115-class taxonomy closely enough to support a genuine multiclass transfer test; building or aligning such a dataset
 would let the field evaluate generalisation the way image classification benchmarks routinely do, and we think it is
