@@ -27,14 +27,14 @@ from src.models.segmentor import Segmentor, param_groups
 DEFAULTS = dict(
     data_root="/Research/PlantSeg/dataset", seed=0,
     model=dict(backbone="convnext_base.fb_in22k", pretrained=True, head_ch=512, aux=True, cls_head=False,
-               grad_ckpt=False, drop_path=0.3, vit_indices=None),
+               grad_ckpt=False, drop_path=0.3, vit_indices=None, hier_head=False),
     data=dict(crop=512, scale=[2048, 512], ratio_range=[0.5, 2.0], cat_max_ratio=0.75, sampler="random",
               rcs_temp=0.0, num_workers=8, pixel_weights=None),
     optim=dict(lr=1e-4, wd=0.05, backbone_lr_mult=1.0, layer_decay=0.9, betas=[0.9, 0.999], clip_grad=None),
     sched=dict(iters=40000, warmup=1500, power=1.0, min_lr=0.0),
     train=dict(batch=8, accum=1, amp="bf16", channels_last=True, val_interval=2000, log_interval=50, ema=None,
                val_fusion=["none", "single"], max_val_images=None),
-    loss=dict(aux_w=0.4, dice_w=0.0, cls_w=0.0, logit_adjust_tau=0.0, class_weight="none"),
+    loss=dict(aux_w=0.4, dice_w=0.0, cls_w=0.0, logit_adjust_tau=0.0, class_weight="none", name_w=0.0, host_w=0.0),
 )
 
 
@@ -88,7 +88,8 @@ def env_info():
 def build_model(cfg):
     m = cfg["model"]
     return Segmentor(m["backbone"], NUM_CLASSES, m["pretrained"], m["head_ch"], m["aux"], m["cls_head"],
-                     m["grad_ckpt"], m["drop_path"], m["vit_indices"])
+                     m["grad_ckpt"], m["drop_path"], m["vit_indices"],
+                     hier_head=m.get("hier_head", False))
 
 
 def lr_at(it, cfg):
@@ -107,8 +108,8 @@ def evaluate(model, loader, fusions, amp, max_images=None, flip=False):
         if max_images and i >= max_images:
             break
         x, y = x.cuda(non_blocking=True), y.cuda(non_blocking=True)[0]
-        probs, cls = predict_lowres(model, x, flip=flip, amp_dtype=amp)
-        for f, pred in predict_labels(probs, cls, y.shape, fusions).items():
+        probs, ip = predict_lowres(model, x, flip=flip, amp_dtype=amp)
+        for f, pred in predict_labels(probs, ip, y.shape, fusions).items():
             cms[f].update(pred, y)
     model.train()
     return {f: cm for f, cm in cms.items() if cm.mat.sum() > 0}

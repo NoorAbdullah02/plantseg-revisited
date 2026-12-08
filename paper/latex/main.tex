@@ -33,13 +33,13 @@
 
 \title{Revisiting the PlantSeg Benchmark: A Leakage-Free Protocol and a Single-Disease Prior for In-the-Wild Multiclass Plant Disease Segmentation}
 
-% TODO: confirm corresponding-author email (user flagged the previously given address as incomplete) and fill in below.
-\author[a]{Sheikh Noor Abdullah\corref{cor1}}
-\ead{TODO-EMAIL@example.com} % TODO: full corresponding-author email
-% TODO: supervisor ("sir") confirmed as co-author -- fill in name and swap [a] for the correct affiliation label if different from the first author.
-\author[a]{[Supervisor Name]}
+\author[a]{Sheikh Noor Abdullah\corref{cor1}\fnref{fn1}}
+\ead{sheikhnoorabdullah02@gmail.com}
+\author[a]{A.B.M. Kabir Hossain}
 \cortext[cor1]{Corresponding author.}
-\address[a]{[Department, Institution, City, Country]} % TODO: fill in affiliation(s)
+\fntext[fn1]{ORCID: 0009-0002-7193-4284 (S.N. Abdullah).}
+\address[a]{Department of Information and Communication Engineering, Bangladesh Army University of Engineering \&
+Technology (BAUET), Qadirabad Cantonment, Natore 6431, Bangladesh}
 
 \begin{abstract}
 Multiclass plant disease segmentation in the wild is difficult because of extreme class imbalance, small lesions, and
@@ -67,7 +67,10 @@ The gain from our method is largest for rare diseases (+6.0 mAcc) and the smalle
 a duplicate-free subset of the test set, survives under 21 of 24 synthetic image corruptions, and partly transfers
 zero-shot to an independent rice-disease dataset with no label overlap with PlantSeg. Error analysis shows that the
 remaining confusions are dominated by the same pathogen appearing on related host plants rather than by
-localisation failures. We release the duplicate and rotation lists, the training and evaluation code, and the full
+localisation failures, and two post-hoc analyses of the locked predictions make that quantitative: merging the
+disease labels that differ only in host raises the baseline by 5.5 mIoU, and giving each model the true image
+disease while keeping its own lesion mask puts the ceiling of those masks near 64 mIoU, of which the proposed
+method recovers about a tenth. We release the duplicate and rotation lists, the training and evaluation code, and the full
 result tables so the corrected numbers can be reproduced and extended.
 \end{abstract}
 
@@ -567,6 +570,74 @@ assigned to correctly localised lesion pixels rises from 79.4\% to 82.2\%. The p
 not find lesions the baseline misses; it names them correctly more often once found, which matches both the design
 of the single-disease prior and the failure-mode breakdown STAR-Net reports for its own model~\citep{starnet2026}.
 
+\subsection{How much of the remaining error is naming?}
+\label{sec:ceiling}
+The two summary statistics above indicate that identity dominates the error, but they do not say how much of the
+remaining gap any naming fix could close, nor how much of the naming error is host attribution specifically. Both
+questions can be answered exactly from the locked predictions, with no new inference and no new access to the test
+images, by two post-hoc re-analyses (Table~\ref{tab:ceiling}, Fig.~\ref{fig:ceiling}).
+
+\textbf{Host-merged labels.} PlantSeg class names are of the form \emph{host disease}, and 116 classes collapse
+to 71 when the host is stripped: \emph{broccoli alternaria leaf spot} and \emph{cauliflower alternaria leaf spot}
+become one class, and the same holds for every other disease name that appears on more than one host, so the 115
+disease classes become 70. Merging those labels in the
+confusion matrix and recomputing the same dataset-level metric measures how much of the score is spent on
+attributing a disease to the right host. For the baseline this is 5.5 mIoU and 5.7 mAcc (three-seed means, with
+test-time augmentation); for the proposed model it is 4.0 mIoU and 4.9 mAcc. About two thirds of the whole gain
+(1.45 of the 2.19 mIoU) therefore sits in labels that differ only in host, which is the same phenomenon the
+confusion analysis below identifies in the ten largest error pairs.
+
+\textbf{Identity ceiling.} Because every PlantSeg image carries exactly one disease, the highest score that a
+given binary lesion mask can reach is obtained by giving it the true image disease: relabel every predicted lesion
+pixel with that label and the per-class IoU is the binary lesion IoU of the image. Aggregating that oracle over the
+test split bounds what any naming improvement can achieve for the masks a model actually produces. The baseline's
+masks reach 64.3 mIoU under oracle naming against 46.2 as evaluated, and the proposed model's masks reach 64.7
+against 48.4. The +2.19 mIoU gain therefore decomposes exactly into +0.41 from better masks (the ceiling itself
+rises) and +1.78 from better naming (the distance to the ceiling falls by that much), a proportion close to the
+70.6\%/79.4\% to 70.8\%/82.2\% split reported above across independent seeds. The proposed method removes about a
+tenth of the naming gap it leaves open, which is a fair description of its size: the single-disease prior is a cheap
+partial answer to the dominant error mode, not a solution to it.
+
+The ceiling also shows where a perfect naming fix would stop: even with every image correctly named, the same masks
+score about 64 mIoU, so roughly a third of the metric is lost to the lesion outline itself, the smallest lesion
+components and the boundary pixels that Section~\ref{sec:analysis} already flags as hard. Neither of our two
+positive results, nor any label-space change, moves that part of the score.
+
+\begin{table}[t]
+\centering
+\caption{Post-hoc re-analyses of the locked test predictions (no new inference). \emph{Host-merged}: the same
+metric with the 116 labels merged into 71 by removing the host from the class name. \emph{Identity ceiling}: the
+score of the model's own lesion mask when every predicted lesion pixel is given the ground-truth image disease.}
+\label{tab:ceiling}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & mIoU & Host-merged mIoU & Ceiling mIoU & mAcc & Host-merged mAcc & Ceiling mAcc \\
+\midrule
+A0 baseline, no TTA  & 45.97 & 51.30 & 64.08 & 60.36 & 65.36 & 77.39 \\
+A0 baseline, TTA     & 46.54 & 51.71 & 64.59 & 60.51 & 65.43 & 77.66 \\
+A1 proposed, no TTA  & 46.21 & 52.05 & 64.12 & 61.58 & 67.58 & 79.34 \\
+A1 proposed, TTA     & 48.76 & 52.66 & 64.90 & 63.97 & 68.39 & 80.21 \\
+\bottomrule
+\end{tabular}%
+}
+\\[2pt]
+\footnotesize Rows are the single validation-selected run per model, as in Table~\ref{tab:ablation}. Three-seed
+means with TTA: baseline 46.23 / 51.72 / 64.28 mIoU and 60.20 / 65.88 / 77.80 mAcc; proposed 48.42 / 52.46 / 64.69
+mIoU and 62.63 / 66.95 / 78.59 mAcc (as evaluated / host-merged / identity ceiling).
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures_png/fig_identity_ceiling.png}
+  \caption{The three scores of Table~\ref{tab:ceiling} side by side: as evaluated on the official 116-class label
+  space, with labels merged across hosts, and with oracle disease naming applied to the model's own lesion mask. The
+  distance between the first two bars is the host-attribution part of the error; the distance between the second and
+  third is the remaining disease-discrimination part; the height left above the third is lesion localisation.}
+  \label{fig:ceiling}
+\end{figure}
+
 \subsection{Rare classes and small lesions}
 Stratifying the 115 disease classes into thirds by training-image count (Fig.~\ref{fig:rare-size}), the bottom
 third, the rarest classes, improves from 46.4\% to 49.7\% mIoU and from 58.4\% to 64.4\% mAcc, a larger absolute
@@ -750,14 +821,60 @@ retraining or at least re-validation before use on images that might show no dis
 leaf. We see this as a reasonable trade for the setting PlantSeg actually represents, a single diagnostic image of
 a single symptomatic plant, rather than a general-purpose claim.
 
+That trade is only honest if we measure what it costs on an image PlantSeg was never designed for: a healthy leaf.
+We ran both A0 and A1, zero-shot and without retraining, on 15,084 healthy-leaf images spanning 12 hosts that overlap
+PlantSeg's own host taxonomy (Apple, Bell pepper, Blueberry, Cherry, Corn, Grape, Peach, Potato, Raspberry, Soybean,
+Strawberry, Tomato), drawn from the PlantVillage dataset \citep{mohanty2016plantvillage}. Since these images are
+healthy by construction, every predicted lesion pixel is a false positive, so we report only over-triggering rates.
+Both models hallucinate a lesion covering more than 1\% of the leaf on roughly 7\% of healthy images (A0: 7.12\%, A1:
+7.58\%) and the mean predicted lesion area is under 1\% for both (A0: 0.90\%, A1: 0.76\%), so adding the image-level
+head neither fixes nor worsens this behaviour materially. The failure is not spread evenly: Tomato accounts for most
+of it (A1 mean lesion area 5.10\%, 37.8\% of healthy tomato images flagged above the 1\% cutoff), while eight of the
+twelve hosts stay under 1\% mean predicted area (Fig.~\ref{fig:healthy-leaf}, left). We also tested whether A1's
+image-level classifier head could serve as a selective-prediction signal, abstaining on low-confidence predictions to
+suppress false positives; it cannot, in the wrong direction from what a practitioner would want. Restricting to the
+10\% of healthy images where the classifier is most confident raises the false-positive rate to 44.8\%, almost six
+times the unrestricted rate (Fig.~\ref{fig:healthy-leaf}, right), because the classifier has no healthy class to be
+confident about: high confidence here means the model is sure which disease it is looking at, not that a disease is
+present. A deployed system would need a dedicated healthy/no-disease detector upstream of this model, and must not use
+the classification head's own confidence as a stand-in for one.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures_png/fig_healthy_leaf_study.png}
+  \caption{Zero-shot behaviour on 15,084 healthy PlantVillage leaves \citep{mohanty2016plantvillage}, 12 hosts
+  overlapping PlantSeg's taxonomy. Left: mean predicted lesion area per host, A0 vs. A1; Tomato dominates the
+  error. Right: restricting to the most confident fraction of A1's image-level predictions raises, rather than
+  lowers, the false-positive rate, so classifier confidence is not a usable abstention signal against healthy
+  images.}
+  \label{fig:healthy-leaf}
+\end{figure}
+
+\FloatBarrier
+
 Cross-dataset evaluation in this paper is binary only, because no other public dataset we found shares PlantSeg's
 115-class taxonomy closely enough to support a genuine multiclass transfer test; building or aligning such a dataset
 would let the field evaluate generalisation the way image classification benchmarks routinely do, and we think it is
 worth doing. The dominant error pattern we find, the same pathogen confused across related host species, suggests
 a concrete next step: a host-aware or hierarchical label space (disease conditioned on host, or a shared
 pathogen-level label with a host attribute) might resolve exactly the confusion our flat 115-way classification
-cannot. We did not implement this, since it changes the label space in a way that would not be comparable to the
-existing benchmark, but flag it as the most promising direction the error analysis points to.
+cannot. Section~\ref{sec:ceiling} puts a number on that motivating gap, 5.5 mIoU of host attribution in the
+baseline, and bounds the payoff at about 16 mIoU of naming error in total, so the direction is worth the
+incomparable label space rather than a marginal re-labelling. We do not report a label-space change here, since it
+would no longer be comparable to the existing benchmark; the variant that stays inside the flat 116-class output,
+separate disease-name and host heads decoded jointly over the legal pairs of the taxonomy and then mapped back to a
+flat class, is implemented under the same validation-only rule and pre-registered in the released repository
+(\texttt{docs/P1\_hierarchical\_plan.md}). We trained it (three seeds, identical budget to
+A1: same backbone, iterations, batch size, and total image-level loss weight, so a win could not be attributed to
+extra capacity or supervision) and evaluated it on validation only, per the pre-declared rule. Its best validation
+score, $(\text{mIoU}+\text{mAcc})/2 = 53.99$, did not exceed A1's $54.69$, so by the same rule it was never evaluated
+on the locked test set and is reported here as a negative result rather than a replacement for A1: decomposing the
+flat label into disease name and host, at equal supervision budget, did not resolve the confusion in
+Section~\ref{sec:ceiling} on this benchmark. We see two plausible reasons, neither disambiguated by this experiment:
+the two-head decomposition may cost more in optimisation difficulty than the legality constraint recovers, or the
+5.5~mIoU ceiling estimate in Section~\ref{sec:ceiling} may not convert into held-out gain at this model capacity and
+training budget. We leave disambiguating the two, and retrying the idea at a different capacity or loss weighting,
+to future work.
 
 Finally, on novelty: the image-level head is a direct, single-label adaptation of an existing idea
 \citep{zhang2018encnet}, and the size- and boundary-weighted losses we test are adaptations of existing losses
@@ -783,8 +900,18 @@ leaderboard shows that several previously published PlantSeg baselines, not only
 than at their architectural ceiling. We release the audit lists, code, and full result tables so that the corrected
 numbers in this paper, and not only its headline claim, can be checked and built on.
 
+% TODO: confirm the CRediT split below with both authors before submission (roles are a factual claim, not wording).
 \section*{CRediT authorship contribution statement}
-[TODO -- fill in per CRediT taxonomy once author list is finalised.]
+\textbf{Sheikh Noor Abdullah:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation,
+Data curation, Visualization, Writing -- original draft. \textbf{A.B.M. Kabir Hossain:} Supervision, Writing --
+review \& editing, Project administration.
+
+% TODO: Elsevier requires this statement when a generative-AI tool was used in preparing the manuscript; name the tool
+% and what it was used for, or delete the section if no such tool was used.
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+During the preparation of this work the authors used [TOOL NAME] to [assist with drafting and language editing of the
+manuscript]. After using this tool, the authors reviewed and edited the content as needed and take full responsibility
+for the content of the published article.
 
 \section*{Declaration of competing interest}
 The authors declare that they have no known competing financial interests or personal relationships that could have

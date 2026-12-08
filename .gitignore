@@ -7,3 +7,5 @@ __pycache__/
 results/eval/_pipeline_test/
 experiments/*_smoke/
 .pytest_cache/
+# third-party data (e.g. PlantVillage healthy leaves); regenerate with scripts/extract_healthy_leaves.py
+data/external/

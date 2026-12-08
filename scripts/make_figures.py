@@ -374,6 +374,40 @@ def lesion_size_composition():
     save(fig, "fig_lesion_size_composition")
 
 
+@block
+def healthy_leaf_study():
+    """Part B step 7: zero-shot false-positive behaviour on PlantVillage healthy leaves (no ground-truth mask;
+    these images are healthy by definition, so every metric here is an over-triggering rate)."""
+    a0 = json.load(open(f"{TAB}/healthy_leaf_summary_A0.json"))
+    a1 = json.load(open(f"{TAB}/healthy_leaf_summary_A1.json"))
+
+    fig, axs = plt.subplots(1, 2, figsize=(10, 3.6))
+    ax = axs[0]
+    h0 = pd.DataFrame(a0["per_host"]).set_index("host")
+    h1 = pd.DataFrame(a1["per_host"]).rename(columns={"<lambda_0>": "frac_over_1pct"}).set_index("host")
+    hosts = sorted(set(h0.index) & set(h1.index), key=lambda h: -h1.loc[h, "mean"])
+    x = np.arange(len(hosts))
+    ax.bar(x - 0.2, [100 * h0.loc[h, "mean"] for h in hosts], width=0.4, color=C["A0"], label=LABEL["A0"])
+    ax.bar(x + 0.2, [100 * h1.loc[h, "mean"] for h in hosts], width=0.4, color=C["A1"], label=LABEL["A1"])
+    ax.set_xticks(x); ax.set_xticklabels(hosts, rotation=45, ha="right", fontsize=7)
+    ax.set_ylabel("Mean predicted lesion area (%)")
+    ax.set_title("False-positive lesion area on healthy leaves", loc="left", fontsize=10)
+    ax.legend(frameon=False, fontsize=8)
+
+    ax = axs[1]
+    curve = pd.DataFrame(a1["abstention_curve"])
+    ax.plot(100 * curve.coverage, 100 * curve.frac_over_1pct, marker="o", color=C["A1"], lw=1.8)
+    ax.set_xlabel("Coverage: % of images kept, ranked by classifier confidence")
+    ax.set_ylabel("% of kept images with >1% predicted lesion")
+    ax.set_title("Selective prediction on healthy leaves (A1)", loc="left", fontsize=10)
+    ax.invert_xaxis()
+    save(fig, "fig_healthy_leaf_study")
+
+    rows = [{k: v for k, v in a0.items() if k not in ("per_host", "abstention_curve", "ckpt")},
+            {k: v for k, v in a1.items() if k not in ("per_host", "abstention_curve", "ckpt")}]
+    pd.DataFrame(rows).to_csv(f"{TAB}/table_healthy_leaf_study.csv", index=False)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--test_dir", default="results/final/test")
@@ -387,7 +421,7 @@ def main():
     dataset_composition(); image_source_bar(); lesion_size_composition(); confusion_bar(a.test_dir, a.main)
     per_class_and_host(a.test_dir, a.main, a.base); rare_and_size(a.test_dir, a.main, a.base)
     confusions(a.test_dir, a.main); source_shift(a.test_dir, a.main, a.base)
-    robustness(); efficiency(a.test_dir); cross_dataset()
+    robustness(); efficiency(a.test_dir); cross_dataset(); healthy_leaf_study()
 
 
 if __name__ == "__main__":

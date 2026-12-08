@@ -1,0 +1,25 @@
+# A6: hierarchical image-level heads (P1) -- disease NAME (70-way) + HOST (34-way), decoded jointly over the legal
+# pairs of the PlantSeg taxonomy (src/datasets/taxonomy.py) and then mapped back to a flat 116-class prediction.
+# Everything else is identical to A1_clshead so the only change is the image-level decomposition, and the image-level
+# loss budget is unchanged (name_w + host_w = 0.4 = A1's cls_w).
+model:
+  backbone: convnext_large.fb_in22k
+  grad_ckpt: true
+  vit_indices: null
+  cls_head: false
+  hier_head: true
+train:
+  batch: 4
+  accum: 2
+  val_interval: 2000
+  val_fusion:
+  - none
+  - single
+  - hier
+  - hier+pix
+sched:
+  iters: 40000
+  warmup: 1500
+loss:
+  name_w: 0.25
+  host_w: 0.15

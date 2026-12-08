@@ -31,6 +31,10 @@ Locked, single-pass test evaluation; full tables in [`results/tables/paper_table
    identity rather than lesion localisation.
 4. **Reports a corrected leaderboard, ablations, robustness, cross-dataset transfer (RiceSeg-5932), and
    explainability** (Seg-Grad-CAM) — see `docs/gap_analysis.md` for how this addresses gaps in prior PlantSeg papers.
+5. **Decomposes the remaining error exactly**: by merging disease labels that differ only in host (116 → 71 classes)
+   and by giving each model an oracle image-level disease label while keeping its own lesion mask, the +2.19 mIoU gain
+   splits into +0.41 from better masks and +1.78 from better naming, host attribution costs the baseline 5.5 mIoU, and
+   the masks themselves cap any naming fix at about 64 mIoU. See `docs/novelty_gap_analysis.md`.
 
 ## Repository layout
 
@@ -50,6 +54,9 @@ docs/
   research_log.md      full chronological log of every decision and result
   novelty_search.md    honest novelty assessment against prior work
   gap_analysis.md      gap-by-gap comparison with prior PlantSeg papers
+  novelty_gap_analysis.md  reviewer-lens audit of this paper, novelty verdicts, ranked upgrade roadmap
+  P1_hierarchical_plan.md  host-aware hierarchical decoding (A6): design, pre-declared rule, commands, success criteria
+  SUBMISSION_READINESS.md  P1 review, every run still needed, and the pre-submission checklist
   literature_table.md  verified published numbers
 paper/latex/         the paper itself (main.tex, references.bib, figures/, main.pdf)
 ```
@@ -79,6 +86,8 @@ and point `PLANTSEG_ROOT` / `--data_root` at the extracted folder.
 | Paired bootstrap | `python scripts/bootstrap_compare.py results/eval/A results/eval/B` |
 | Seg-Grad-CAM figure | `python -m src.visualization.explain --ckpt <ckpt> --split test --out results/figures/explain/x` |
 | Rebuild all paper figures/tables | `python scripts/make_figures.py && python scripts/make_tables.py` |
+| Identity ceiling + host-merged taxonomy (saved outputs only) | `python scripts/analysis_ceiling_taxonomy.py` |
+| Host-aware hierarchical model (P1) | `python -m src.trainers.train --config configs/full/A6_hierarchical.yaml` |
 
 The `scripts/chain_*.sh` files are the exact orchestration used to produce every result in the paper, in order
 (`chain_best.sh` → `chain_master4.sh` → `chain_final.sh` → `chain_cross.sh` → `chain_figs.sh` → `chain_bench.sh`).

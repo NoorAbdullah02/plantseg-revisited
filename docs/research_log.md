@@ -99,3 +99,43 @@
 - 2026-10-26 10:49:30 Corrected leaderboard (test): SegFormer-B5 40.22/57.48 (pub 26.28/39.57); ConvNeXt-B 43.52/59.85, TTA 44.94/61.01 (pub 40.69/52.72); ConvNeXt-B+head 45.41/61.53, TTA 46.50/62.30. B3 vs B2 no-TTA dmIoU +1.89 [0.17,3.40].
 - 2026-10-27 18:26:10 Disk was at 5GB free (100% full). Freed ~58GB by deleting resume checkpoints (last.pth, 38GB — optimizer state, training complete, not needed) and pilot/smoke checkpoints (18.3GB — backbone selection only, decision already logged). All best_*.pth (used for figures/reproducibility) kept intact. Now 54GB free.
 - 2026-10-27 18:35:50 Full LaTeX paper written (paper/latex/main.tex, elsarticle class for Computers and Electronics in Agriculture), compiled with tectonic (conda env 'latex', no root needed), 23 pages. Includes architecture figure, all 4 result tables with verified numbers, 12 real figures, full prose for every section (not just tables), real bibliography (references.bib). Ran a humanized-writing pass removing em-dash-parenthetical overuse (19->10, remaining are table N/A markers) and confirmed zero AI-buzzword vocabulary (delve/tapestry/testament/crucial/etc. all absent). Remaining [TODO]: author names/affiliation, CRediT statement, acknowledgements, repository URL -- need user input, not fabricated.
+- 2026-12-06 Two post-hoc analyses added on request (saved predictions only, no new inference, test not re-touched):
+  (i) host-merged taxonomy (116 labels -> 71 by stripping the host from the class name) recomputed on the stored
+  confusion matrices; (ii) identity ceiling (the model's own lesion mask with the ground-truth image disease, valid
+  because each mask has exactly one disease). 3-seed TTA means: A0 46.23 -> merged 51.72 (+5.49 host tax) -> ceiling
+  64.28; A1 48.42 -> 52.46 (+4.04) -> 64.69. So 1.45 of the +2.19 mIoU gain is host-only labels, and the exact
+  decomposition of the gain is +0.41 better masks / +1.78 better naming (consistent with 79.4->82.2 identity and
+  70.6->70.8 lesion IoU). Script: scripts/analysis_ceiling_taxonomy.py; it validates itself against metrics.json
+  (<0.05 pt) and writes results/tables/analysis_ceiling_taxonomy{,_seeds}.csv, table_identity_ceiling.md,
+  results/figures/paper/fig_identity_ceiling.{png,pdf}. Paper: new subsection "How much of the remaining error is
+  naming?" + Table X + figure (27 pages); abstract and discussion updated; docs/novelty_gap_analysis.md added with a
+  reviewer-lens gap audit, novelty verdicts and a ranked roadmap (hierarchical host decoding ~12 GPU-h, healthy-leaf
+  false-positive study ~2 GPU-h, ensemble distillation, calibration/selective prediction, severity grading).
+- 2026-12-06 P1 (host-aware hierarchical decoding) implemented, no training yet. src/datasets/taxonomy.py: 115 disease
+  classes -> 70 names x 34 hosts, pair->flat table, legality mask (115 legal pairs), decode_hier(). Model
+  (hier_head=True) adds name (71) + host (34) heads on the pooled last-stage features; A6 configs keep the flat cls
+  head OFF and the image-level loss budget at 0.4 (name_w 0.25 + host_w 0.15 = A1's cls_w 0.4) so one component
+  changes. New fusions "hier" and "hier+pix" score log p(name)+log p(host) (+ pixel evidence) over legal pairs only
+  and relabel the lesion with the winning pair's flat class. predict_lowres now returns a dict of image-level probs
+  (cls/name/host); evaluate.py accumulates it per key and uses the decoded flat id for img_cls_pred; final_plan.py
+  knows the hier fusions. tests/test_taxonomy.py adds 7 tests (suite 30/30 pass). Smoke: 4 iters on convnext_atto
+  (loss = ce + 0.4 aux + name + host), full val pass producing none/single/hier/hier+pix, and
+  evaluate --fusion hier end-to-end wrote metrics.json with all four modes; smoke artifacts deleted. Pre-declared
+  rule + success criteria + commands: docs/P1_hierarchical_plan.md. Test split NOT touched.
+- 2026-12-06 Author metadata filled from the corresponding author's message: Sheikh Noor Abdullah (corresponding,
+  sheikhnoorabdullah02@gmail.com, ORCID 0009-0002-7193-4284, checksum verified) and A.B.M. Kabir Hossain, both at the
+  Department of Information and Communication Engineering, BAUET, Qadirabad Cantonment, Natore 6431, Bangladesh.
+  \ead[orcid] rendered as "URL: ..." in elsarticle, so the ORCID is a \fntext footnote with a \fnref marker instead
+  (verified by reading the built PDF page 1). Drafted the CRediT split (flagged for author confirmation) and added
+  Elsevier's generative-AI declaration section, since the policy requires it when such a tool was used in writing.
+  Remaining placeholders: CRediT confirmation, [TOOL NAME], repository URL, acknowledgements. Paper: 29 pages,
+  0 unresolved references, 30/30 unit tests.
+
+- 2026-12-08: A6 pipeline run (3 seeds) -- best VAL score 53.99 did not beat A1's 54.69; A6 recorded as a negative ablation per the pre-declared rule in docs/P1_hierarchical_plan.md. Test split NOT touched for A6.
+
+- 2026-12-08: healthy-leaf false-positive study (Part B step 7) run zero-shot on 15,084 PlantVillage healthy images
+  (12 hosts overlapping PlantSeg's taxonomy; CC-BY-SA-3.0). A0 and A1 both hallucinate a >1%-area lesion on ~7% of
+  healthy images; Tomato is the outlier host (A1: 37.8%); classifier confidence is not a usable abstention signal
+  (most-confident 10% of predictions has a HIGHER false-positive rate, 44.8%, than the unrestricted set). Written
+  into the paper (sec:discussion, Fig. fig_healthy_leaf_study). No training; val-equivalent (no GT labels exist for
+  these images, so the locked test split was never touched).

@@ -1,0 +1,162 @@
+{
+  "tag": "A1",
+  "ckpt": "checkpoints/A1_clshead_s0/best_single_mIoU.pth",
+  "n_images": 15084,
+  "mean_lesion_frac": 0.007554819779255699,
+  "median_lesion_frac": 0.0,
+  "frac_images_over_1pct": 0.0758419517369398,
+  "frac_images_over_5pct": 0.03745690798196765,
+  "per_host": [
+    {
+      "host": "Apple",
+      "mean": 0.002205050390179759,
+      "frac_over_1pct": 0.06200607902735562,
+      "count": 1645
+    },
+    {
+      "host": "Bell pepper",
+      "mean": 0.004791853392398406,
+      "frac_over_1pct": 0.056833558863328824,
+      "count": 1478
+    },
+    {
+      "host": "Blueberry",
+      "mean": 0.0007620911782337093,
+      "frac_over_1pct": 0.011318242343541944,
+      "count": 1502
+    },
+    {
+      "host": "Cherry",
+      "mean": 0.004691760489756385,
+      "frac_over_1pct": 0.117096018735363,
+      "count": 854
+    },
+    {
+      "host": "Corn",
+      "mean": 0.007292466812002474,
+      "frac_over_1pct": 0.08175559380378658,
+      "count": 1162
+    },
+    {
+      "host": "Grape",
+      "mean": 0.0010281646223496601,
+      "frac_over_1pct": 0.026004728132387706,
+      "count": 423
+    },
+    {
+      "host": "Peach",
+      "mean": 0.0018472671508789062,
+      "frac_over_1pct": 0.044444444444444446,
+      "count": 360
+    },
+    {
+      "host": "Potato",
+      "mean": 0.005300045013427734,
+      "frac_over_1pct": 0.03289473684210526,
+      "count": 152
+    },
+    {
+      "host": "Raspberry",
+      "mean": 0.0015357806676160293,
+      "frac_over_1pct": 0.03234501347708895,
+      "count": 371
+    },
+    {
+      "host": "Soybean",
+      "mean": 0.0007610590846693117,
+      "frac_over_1pct": 0.011787819253438114,
+      "count": 5090
+    },
+    {
+      "host": "Strawberry",
+      "mean": 0.004582045371072334,
+      "frac_over_1pct": 0.08991228070175439,
+      "count": 456
+    },
+    {
+      "host": "Tomato",
+      "mean": 0.051026680572912576,
+      "frac_over_1pct": 0.37774984286612195,
+      "count": 1591
+    }
+  ],
+  "abstention_curve": [
+    {
+      "coverage": 1.0,
+      "n": 15084,
+      "mean_lesion_frac": 0.007554819779255699,
+      "frac_over_1pct": 0.0758419517369398,
+      "min_maxprob_in_bucket": 0.0392824150621891
+    },
+    {
+      "coverage": 0.95,
+      "n": 14330,
+      "mean_lesion_frac": 0.007943451396252672,
+      "frac_over_1pct": 0.0796231681786462,
+      "min_maxprob_in_bucket": 0.09163808822631836
+    },
+    {
+      "coverage": 0.9,
+      "n": 13576,
+      "mean_lesion_frac": 0.008355021266004375,
+      "frac_over_1pct": 0.08301414260459634,
+      "min_maxprob_in_bucket": 0.11965352296829224
+    },
+    {
+      "coverage": 0.8,
+      "n": 12067,
+      "mean_lesion_frac": 0.009286574956998717,
+      "frac_over_1pct": 0.09074334963122566,
+      "min_maxprob_in_bucket": 0.16713638603687286
+    },
+    {
+      "coverage": 0.7,
+      "n": 10559,
+      "mean_lesion_frac": 0.010519071243536135,
+      "frac_over_1pct": 0.1015247656028033,
+      "min_maxprob_in_bucket": 0.21303632855415344
+    },
+    {
+      "coverage": 0.6,
+      "n": 9050,
+      "mean_lesion_frac": 0.012086077526788027,
+      "frac_over_1pct": 0.11458563535911602,
+      "min_maxprob_in_bucket": 0.2582489252090454
+    },
+    {
+      "coverage": 0.5,
+      "n": 7542,
+      "mean_lesion_frac": 0.014184050457574303,
+      "frac_over_1pct": 0.13232564306549988,
+      "min_maxprob_in_bucket": 0.3097686469554901
+    },
+    {
+      "coverage": 0.4,
+      "n": 6034,
+      "mean_lesion_frac": 0.01715951349943096,
+      "frac_over_1pct": 0.1556181637388134,
+      "min_maxprob_in_bucket": 0.36936721205711365
+    },
+    {
+      "coverage": 0.3,
+      "n": 4525,
+      "mean_lesion_frac": 0.022024907907728333,
+      "frac_over_1pct": 0.19624309392265193,
+      "min_maxprob_in_bucket": 0.4514737129211426
+    },
+    {
+      "coverage": 0.2,
+      "n": 3017,
+      "mean_lesion_frac": 0.031073322745004867,
+      "frac_over_1pct": 0.26648989061982103,
+      "min_maxprob_in_bucket": 0.5614343285560608
+    },
+    {
+      "coverage": 0.1,
+      "n": 1508,
+      "mean_lesion_frac": 0.0574929037524155,
+      "frac_over_1pct": 0.44761273209549074,
+      "min_maxprob_in_bucket": 0.7216432094573975
+    }
+  ]
+}

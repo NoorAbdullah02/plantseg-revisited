@@ -52,12 +52,27 @@ Sources read (full text via PMC/Frontiers; summaries checked against the text):
 | G14 | Image-level disease head + single-disease fusion | main source of improvement |
 | G15 | EXIF-safe loader, unit-tested | – |
 
+## B2. Analyses added after the first draft (2026-12-06, saved predictions only)
+
+Both are computed from `results/final/test/*/{confusion.npy,per_image.csv}` with
+`scripts/analysis_ceiling_taxonomy.py`; neither requires new inference or a second test-set evaluation.
+
+| Question | Method | Result (3 seeds, TTA) |
+|---|---|---|
+| How much of the score is spent on host attribution? | merge the 116 labels into 71 by stripping the host from the class name, recompute the same dataset-level metric | baseline 46.23 → 51.72 mIoU (tax 5.49), proposed 48.42 → 52.46 (tax 4.04); 1.45 of the 2.19-point gain is host-only labels |
+| How much of the remaining error can any naming fix recover? | identity ceiling: keep the model's own lesion mask, give it the GT image disease (valid because one disease per image) | baseline ceiling 64.28 mIoU / 77.80 mAcc, proposed 64.69 / 78.59; the +2.19 gain decomposes into +0.41 masks and +1.78 naming |
+
+The ceiling/conflation between the two accountings is documented in `docs/novelty_gap_analysis.md`; the paper reports
+the merged and ceiling columns next to the official metric, never instead of it.
+
 ## C. Gaps still open (limitations / future work for our paper)
 - **G16** edge-device efficiency not measured; TTA costs 659 ms vs 48 ms/image (RTX 5070).
 - **G17** no healthy images → false-positive behaviour on healthy plants unknown; the single-disease prior assumes one disease
   per image and would fail on mixed infections.
 - No multiclass cross-dataset benchmark exists with PlantSeg's taxonomy (only binary transfer possible).
 - Without TTA the mIoU gain over our baseline is not significant (+0.24, CI includes 0); the mAcc gain is (p = 0.03).
-- Same-pathogen/different-host confusion (G13) is identified but not solved (host-aware or hierarchical labels are a natural next step).
+- Same-pathogen/different-host confusion (G13) is identified **and now quantified** (5.5 mIoU host-attribution tax,
+  Section "How much of the remaining error is naming?") but not solved; host-aware or hierarchical labels are the
+  natural next step and are specified in `docs/novelty_gap_analysis.md` (P1, ~12 GPU-hours).
 - Dense touching lesions (named by P1–P3) are not specifically addressed; instance-level methods remain open.
 - Component novelty is limited (EncNet-style presence head; inverse-size weighting) — see docs/novelty_search.md.

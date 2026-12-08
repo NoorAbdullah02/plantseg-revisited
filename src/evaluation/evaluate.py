@@ -17,7 +17,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from src.datasets.plantseg import NUM_CLASSES, PlantSegEval, build_manifest
-from src.evaluation.inference import predict_labels, predict_lowres
+from src.evaluation.inference import image_disease_pred, predict_labels, predict_lowres
 from src.metrics.boundary import BoundaryAccumulator
 from src.metrics.seg_metrics import ConfusionMatrix, binary_lesion_iou
 from src.trainers.train import build_model
@@ -114,7 +114,7 @@ def main():
         stem = stem[0]
         x, y = x.cuda(non_blocking=True), y.cuda(non_blocking=True)[0]
         torch.cuda.synchronize(); t0 = time.time()
-        probs, cls, ncls = 0, 0, 0
+        probs, img_sum, img_n = 0, {}, {}
         for m_ in models:
             if a.offload:
                 m_.cuda()
@@ -122,14 +122,16 @@ def main():
             if a.offload:
                 m_.cpu()
             probs = probs + p_ / len(models)
-            if c_ is not None:
-                cls, ncls = cls + c_, ncls + 1
-        cls = cls / ncls if ncls else None
+            for k, v in (c_ or {}).items():   # image-level heads: cls (flat), name, host
+                img_sum[k] = img_sum.get(k, 0) + v
+                img_n[k] = img_n.get(k, 0) + 1
+        cls = {k: v / img_n[k] for k, v in img_sum.items()} or None
         if a.prior_t:
             probs = probs * prior_pow.view(1, -1, 1, 1)
             probs = probs / probs.sum(1, keepdim=True)
-        if ext is not None:
-            cls = torch.tensor(ext.loc[stem].values, dtype=torch.float32, device=x.device)[None]
+        if ext is not None:   # external flat classifier replaces the flat image head (hier heads unaffected)
+            cls = dict(cls or {})
+            cls["cls"] = torch.tensor(ext.loc[stem].values, dtype=torch.float32, device=x.device)[None]
         extra = [f for f in (a.fusions or []) if f != a.fusion]
         preds = predict_labels(probs, cls, y.shape, (a.fusion, *extra))
         pred = preds[a.fusion]
@@ -150,7 +152,7 @@ def main():
         cls_ids = np.union1d(np.unique(g), np.unique(p))
         stats = {int(c): [int(((p == c) & (g == c)).sum()), int((p == c).sum()), int((g == c).sum())] for c in cls_ids}
         per_img.append(dict(stem=stem, gt_class=gc, pred_major_class=pc,
-                            img_cls_pred=int(cls[0].argmax()) + 1 if cls is not None else None,
+                            img_cls_pred=image_disease_pred(cls),
                             fg_iou=float(((p > 0) & (g > 0)).sum() / max(((p > 0) | (g > 0)).sum(), 1)),
                             dedup_excluded=stem in dedup, stats=json.dumps(stats)))
         comps += [(stem, *c) for c in component_stats(p, g)]

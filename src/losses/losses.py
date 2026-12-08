@@ -32,12 +32,20 @@ class SegLoss(nn.Module):
 
     logit_adjust_tau: Menon et al. 2021 logit-adjusted loss; adds tau*log(prior) to logits during TRAINING only.
     class_weight   : 'none' | 'inv_sqrt' (w_c ∝ prior_c^-1/2, normalised to mean 1, clipped to [0.1, 10]).
+    name_w/host_w  : image-level CE on the hierarchical disease-name / host heads (P1). The targets are derived from
+                     the image's flat disease id through the taxonomy, so nothing extra is labelled by hand.
     """
 
     def __init__(self, num_classes=116, aux_w=0.4, dice_w=0.0, cls_w=0.0, logit_adjust_tau=0.0,
-                 class_weight="none", prior=None):
+                 class_weight="none", prior=None, name_w=0.0, host_w=0.0):
         super().__init__()
         self.aux_w, self.dice_w, self.cls_w, self.tau = aux_w, dice_w, cls_w, logit_adjust_tau
+        self.name_w, self.host_w = name_w, host_w
+        if name_w or host_w:
+            from src.datasets.taxonomy import taxonomy
+            t = taxonomy()
+            self.register_buffer("flat_to_name", torch.tensor(t.flat_to_name, dtype=torch.long), persistent=False)
+            self.register_buffer("flat_to_host", torch.tensor(t.flat_to_host, dtype=torch.long), persistent=False)
         prior = prior if prior is not None else train_class_prior()
         self.register_buffer("log_prior", prior.clamp_min(1e-12).log())
         w = None
@@ -78,4 +86,10 @@ class SegLoss(nn.Module):
                                            if out["seg"].requires_grad else self._dice_full(out["seg"], y))
         if "cls" in out and self.cls_w and img_cls is not None:
             parts["cls"] = self.cls_w * F.cross_entropy(out["cls"].float(), img_cls - 1, label_smoothing=0.1)
+        if self.name_w and "name" in out and img_cls is not None:
+            tgt = self.flat_to_name[img_cls.long()]
+            parts["name"] = self.name_w * F.cross_entropy(out["name"].float(), tgt, label_smoothing=0.1)
+        if self.host_w and "host" in out and img_cls is not None:
+            tgt = self.flat_to_host[img_cls.long()]
+            parts["host"] = self.host_w * F.cross_entropy(out["host"].float(), tgt, label_smoothing=0.1)
         return sum(parts.values()), {k: float(v.detach()) for k, v in parts.items()}

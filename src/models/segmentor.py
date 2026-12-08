@@ -3,6 +3,8 @@
 Optional components (each switched by config so ablations are exact):
   aux_head    : FCN auxiliary head on stage-3 features (as mmseg UPerNet configs, loss weight 0.4)
   cls_head    : image-level disease classifier on pooled last-stage features (H1: single-disease prior)
+  hier_head   : image-level disease NAME (71) + HOST (34) heads on the same pooled features (P1); decoded to a flat
+                115-class prediction through the taxonomy's legality mask in src/datasets/taxonomy.py
 """
 import timm
 import torch
@@ -95,13 +97,15 @@ class HFSegFormer(nn.Module):
 
 class Segmentor(nn.Module):
     def __init__(self, backbone, num_classes=116, pretrained=True, head_ch=512, aux=True, cls_head=False,
-                 grad_ckpt=False, drop_path=0.3, vit_indices=None):
+                 grad_ckpt=False, drop_path=0.3, vit_indices=None, hier_head=False, hier_sizes=None):
         super().__init__()
+        self.hier_head = False
         self.hf = False
         if backbone.startswith("hf_segformer:"):
             hfm = HFSegFormer(backbone.split(":", 1)[1], num_classes, pretrained, grad_ckpt)
             # register encoder as `backbone` and decoder as `decode` only (so param_groups sees the right prefixes)
             self.hf, self.backbone, self.decode, self.aux, self.cls_head = True, hfm.backbone, hfm.decode, None, None
+            self.name_head = self.host_head = None
             return
         self.is_vit = vit_indices is not None
         if self.is_vit:
@@ -116,6 +120,15 @@ class Segmentor(nn.Module):
         self.decode = UPerHead(chs, head_ch, num_classes)
         self.aux = FCNHead(chs[2], 256, num_classes) if aux else None
         self.cls_head = nn.Sequential(nn.LayerNorm(chs[-1]), nn.Dropout(0.2), nn.Linear(chs[-1], num_classes - 1)) if cls_head else None
+        self.name_head = self.host_head = None
+        if hier_head:
+            if hier_sizes is None:
+                from src.datasets.taxonomy import hier_sizes as _hs
+                hier_sizes = _hs()
+            n_names, n_hosts = hier_sizes
+            self.name_head = nn.Sequential(nn.LayerNorm(chs[-1]), nn.Dropout(0.2), nn.Linear(chs[-1], n_names))
+            self.host_head = nn.Sequential(nn.LayerNorm(chs[-1]), nn.Dropout(0.2), nn.Linear(chs[-1], n_hosts))
+            self.hier_head = True
 
     def forward(self, x):
         H, W = x.shape[2:]
@@ -132,8 +145,13 @@ class Segmentor(nn.Module):
                 out["aux"] = self.aux(feats[2])
         else:
             out = {"seg": F.interpolate(seg, (H, W), mode="bilinear", align_corners=False)}
-        if self.cls_head is not None:
-            out["cls"] = self.cls_head(feats[-1].float().mean((2, 3)))  # 115 disease logits (index = class_id - 1)
+        if self.cls_head is not None or self.hier_head:
+            pooled = feats[-1].float().mean((2, 3))
+            if self.cls_head is not None:
+                out["cls"] = self.cls_head(pooled)   # 115 disease logits (index = class_id - 1)
+            if self.hier_head:
+                out["name"] = self.name_head(pooled)  # 71 disease-name logits (no background)
+                out["host"] = self.host_head(pooled)  # 34 host logits
         return out
 
 

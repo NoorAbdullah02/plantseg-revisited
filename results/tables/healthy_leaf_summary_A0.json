@@ -1,0 +1,83 @@
+{
+  "tag": "A0",
+  "ckpt": "checkpoints/A0_baseline_s0/best_single_mIoU.pth",
+  "n_images": 15084,
+  "mean_lesion_frac": 0.009014709531328338,
+  "median_lesion_frac": 0.0,
+  "frac_images_over_1pct": 0.07120127287191726,
+  "frac_images_over_5pct": 0.03758949880668258,
+  "per_host": [
+    {
+      "host": "Apple",
+      "mean": 0.003920595116890672,
+      "frac_over_1pct": 0.10395136778115502,
+      "count": 1645
+    },
+    {
+      "host": "Bell pepper",
+      "mean": 0.0010181499269560322,
+      "frac_over_1pct": 0.018944519621109608,
+      "count": 1478
+    },
+    {
+      "host": "Blueberry",
+      "mean": 0.0006571793841934712,
+      "frac_over_1pct": 0.019973368841544607,
+      "count": 1502
+    },
+    {
+      "host": "Cherry",
+      "mean": 0.0014845157953838554,
+      "frac_over_1pct": 0.0117096018735363,
+      "count": 854
+    },
+    {
+      "host": "Corn",
+      "mean": 0.0027790857469358462,
+      "frac_over_1pct": 0.02495697074010327,
+      "count": 1162
+    },
+    {
+      "host": "Grape",
+      "mean": 0.0009883402650801567,
+      "frac_over_1pct": 0.026004728132387706,
+      "count": 423
+    },
+    {
+      "host": "Peach",
+      "mean": 0.00042931238810221356,
+      "frac_over_1pct": 0.013888888888888888,
+      "count": 360
+    },
+    {
+      "host": "Potato",
+      "mean": 0.006474444740696957,
+      "frac_over_1pct": 0.039473684210526314,
+      "count": 152
+    },
+    {
+      "host": "Raspberry",
+      "mean": 0.00021867160848530154,
+      "frac_over_1pct": 0.005390835579514825,
+      "count": 371
+    },
+    {
+      "host": "Soybean",
+      "mean": 0.0015197611510870733,
+      "frac_over_1pct": 0.02573673870333988,
+      "count": 5090
+    },
+    {
+      "host": "Strawberry",
+      "mean": 0.0018910357826634457,
+      "frac_over_1pct": 0.017543859649122806,
+      "count": 456
+    },
+    {
+      "host": "Tomato",
+      "mean": 0.07058689925447341,
+      "frac_over_1pct": 0.40414833438089254,
+      "count": 1591
+    }
+  ]
+}

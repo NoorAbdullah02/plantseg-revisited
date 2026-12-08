@@ -187,17 +187,28 @@ Paired image-level bootstrap (plain, 2000 resamples, 1561 test images): ΔmIoU =
 
 Note: the published table lists ConvNeXt-L with 121M params; a standard UPerNet ConvNeXt-L has ~235M (ours, A0 included). Our A0 uses the same architecture as our proposed model, so gains are not due to model size.
 
-| run                            |   latency_ms |   params_M |   peak_mem_gb |   mIoU |
-|:-------------------------------|-------------:|-----------:|--------------:|-------:|
-| A2_logitadj_s0_plain           |        48.08 |     234.96 |          3.08 |  27.26 |
-| A2_logitadj_s0_tta             |       659.92 |     234.96 |          8.92 |  28.09 |
-| A4_boundaryweight_s0_plain     |        47.61 |     234.96 |          3.08 |  46.74 |
-| A5_clshead_sizeweight_s0_plain |        47.63 |     235.14 |          3.08 |  44.83 |
-| A0_baseline_s0_plain           |        47.59 |     234.96 |          3.08 |  45.97 |
-| A4_boundaryweight_s0_tta       |       659.14 |     234.96 |          8.92 |  47.67 |
-| A0_baseline_s0_tta             |       658.89 |     234.96 |          8.92 |  46.54 |
-| A5_clshead_sizeweight_s0_tta   |       659.6  |     235.14 |          8.92 |  45.41 |
-| A1_clshead_s0_plain            |        47.57 |     235.14 |          3.08 |  46.21 |
-| A3_sizeweight_s0_tta           |       659.21 |     234.96 |          8.92 |  47.55 |
-| A1_clshead_s0_tta              |       659.33 |     235.14 |          8.92 |  48.76 |
-| A3_sizeweight_s0_plain         |        47.57 |     234.96 |          3.08 |  46.58 |
+| run                            | tta   |   latency_ms |   params_M |   peak_mem_gb |   mIoU |
+|:-------------------------------|:------|-------------:|-----------:|--------------:|-------:|
+| A2_logitadj_s0_plain           | False |        48.08 |     234.96 |          3.08 |  27.26 |
+| A2_logitadj_s0_tta             | True  |       659.92 |     234.96 |          8.92 |  28.09 |
+| A4_boundaryweight_s0_plain     | False |        47.61 |     234.96 |          3.08 |  46.74 |
+| A5_clshead_sizeweight_s0_plain | False |        47.63 |     235.14 |          3.08 |  44.83 |
+| A0_baseline_s0_plain           | False |        47.59 |     234.96 |          3.08 |  45.97 |
+| A4_boundaryweight_s0_tta       | True  |       659.14 |     234.96 |          8.92 |  47.67 |
+| A0_baseline_s0_tta             | True  |       658.89 |     234.96 |          8.92 |  46.54 |
+| A5_clshead_sizeweight_s0_tta   | True  |       659.6  |     235.14 |          8.92 |  45.41 |
+| A1_clshead_s0_plain            | False |        47.57 |     235.14 |          3.08 |  46.21 |
+| A3_sizeweight_s0_tta           | True  |       659.21 |     234.96 |          8.92 |  47.55 |
+| A1_clshead_s0_tta              | True  |       659.33 |     235.14 |          8.92 |  48.76 |
+| A3_sizeweight_s0_plain         | False |        47.57 |     234.96 |          3.08 |  46.58 |
+
+## Table X — Host-merged taxonomy and identity ceiling (post-hoc, locked predictions) [ours-test]
+
+| Model | mIoU | host-merged mIoU | identity ceiling mIoU | mAcc | host-merged mAcc | identity ceiling mAcc |
+|---|---:|---:|---:|---:|---:|---:|
+| A0 baseline, no TTA | 45.97 | 51.30 | 64.08 | 60.36 | 65.36 | 77.39 |
+| A0 baseline, TTA | 46.54 | 51.71 | 64.59 | 60.51 | 65.43 | 77.66 |
+| A1 proposed, no TTA | 46.21 | 52.05 | 64.12 | 61.58 | 67.58 | 79.34 |
+| A1 proposed, TTA | 48.76 | 52.66 | 64.90 | 63.97 | 68.39 | 80.21 |
+
+Identity ceiling: the model's own lesion mask with every predicted lesion pixel given the ground-truth image disease (valid because each PlantSeg mask contains exactly one disease). Host-merged: the 116 labels merged into 71 by removing the host from the class name. Rows are the single validation-selected run; three-seed means are in results/tables/analysis_ceiling_taxonomy_seeds.csv.

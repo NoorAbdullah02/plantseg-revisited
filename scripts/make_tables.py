@@ -122,6 +122,16 @@ try:
 except Exception:
     pass
 
+section("Table X — Host-merged taxonomy and identity ceiling (post-hoc, locked predictions) [ours-test]")
+try:
+    add(open("results/tables/table_identity_ceiling.md").read().strip())
+    add("\nIdentity ceiling: the model's own lesion mask with every predicted lesion pixel given the ground-truth "
+        "image disease (valid because each PlantSeg mask contains exactly one disease). Host-merged: the 116 labels "
+        "merged into 71 by removing the host from the class name. Rows are the single validation-selected run; "
+        "three-seed means are in results/tables/analysis_ceiling_taxonomy_seeds.csv.")
+except Exception as e:
+    add(f"not available ({e})")
+
 os.makedirs("results/tables", exist_ok=True)
 open("results/tables/paper_tables.md", "w").write("# Paper tables (auto-generated; provenance in brackets)\n" + "\n".join(out) + "\n")
 print("written results/tables/paper_tables.md")

@@ -11,22 +11,31 @@ fusion modes (all deterministic, chosen on VAL only):
              disease per image; verified in the dataset audit).
   cls      : as `single` but the disease is taken from the image-level classification head.
   cls+pix  : disease = argmax of log p_cls + log(normalised mean pixel disease prob over lesion area).
+  hier     : as `cls`, but the disease comes from the hierarchical (disease-name x host) heads decoded jointly over the
+             LEGAL pairs of the taxonomy (src/datasets/taxonomy.py), so an impossible (name, host) pair is never output.
+  hier+pix : the same joint decoding with the pixel disease evidence added, like `cls+pix`.
+
+The image-level head output is returned as a dict of probability tensors keyed 'cls' (115-way flat head), 'name'
+(70-way) and 'host' (34-way); a plain tensor is accepted as the legacy flat-head form.
 """
 import torch
 import torch.nn.functional as F
 
-FUSIONS = ("none", "single", "cls", "cls+pix")
+from src.datasets.taxonomy import decode_hier
+
+HIER = ("hier", "hier+pix")
 
 
 @torch.no_grad()
 def predict_lowres(model, x, flip=False, pad_to=32, amp_dtype=torch.bfloat16, scales=(1.0,)):
-    """x: (1,3,h,w) normalised at the base eval scale. Returns softmax probs at (h,w) and cls probs or None.
+    """x: (1,3,h,w) normalised at the base eval scale. Returns softmax probs at (h,w) and a dict of image-level
+    probabilities ('cls' and/or 'name'+'host' for hierarchical heads), or None if the model has no image head.
 
     Multi-scale TTA (as the official PlantSeg tta_pipeline: ratios x horizontal flip): the base-scale image is resized
     by each ratio, predicted, softmax probabilities are resized back to (h,w) and averaged over all views.
     """
     h, w = x.shape[2:]
-    seg_sum, cls_sum, n = 0, None, 0
+    seg_sum, img_sum, n = 0, {}, 0
     for r in scales:
         xs = x if r == 1.0 else F.interpolate(x, (max(32, int(h * r + 0.5)), max(32, int(w * r + 0.5))),
                                                mode="bilinear", align_corners=False)
@@ -43,11 +52,34 @@ def predict_lowres(model, x, flip=False, pad_to=32, amp_dtype=torch.bfloat16, sc
             if (hs, ws) != (h, w):
                 p = F.interpolate(p, (h, w), mode="bilinear", align_corners=False)
             seg_sum = seg_sum + p
-            if "cls" in o:
-                c = o["cls"].float().softmax(1)
-                cls_sum = c if cls_sum is None else cls_sum + c
+            for k in ("cls", "name", "host"):
+                if k in o:
+                    img_sum[k] = img_sum.get(k, 0) + o[k].float().softmax(1)
             n += 1
-    return seg_sum / n, (cls_sum / n if cls_sum is not None else None)
+    out_img = {k: v / n for k, v in img_sum.items()} or None
+    return seg_sum / n, out_img
+
+
+def as_img_probs(img_probs):
+    """Normalise the image-level output to a dict of probability tensors (legacy: a single flat tensor)."""
+    if img_probs is None:
+        return {}
+    if isinstance(img_probs, dict):
+        return {k: v for k, v in img_probs.items() if v is not None}
+    return {"cls": img_probs}
+
+
+def image_disease_pred(img_probs):
+    """1-based flat disease id from the image-level heads, or None if the model has no image-level head.
+
+    Flat head if present, otherwise the joint (name x host) decoding over legal pairs.
+    """
+    ip = as_img_probs(img_probs)
+    if "cls" in ip:
+        return int(ip["cls"][0].argmax()) + 1
+    if "name" in ip and "host" in ip:
+        return int(decode_hier(ip["name"], ip["host"])[0])
+    return None
 
 
 def _row_chunks(probs, out_hw, rows):
@@ -80,24 +112,28 @@ def predict_labels(probs, cls_probs, out_hw, modes=("none",), max_elems=2 ** 27)
         if les.any():
             dis_sum += p[0, 1:][:, les].sum(1).double()
     lesion = pred != 0
+    ip = as_img_probs(cls_probs)
+    flat = ip.get("cls")
+    hier_ok = "name" in ip and "host" in ip
     out = {}
     for m in modes:
-        if m.startswith("cls") and cls_probs is None:
-            continue  # model has no image-level head: mode not applicable (never partially counted)
+        if m.startswith("cls") and flat is None:
+            continue  # model has no flat image head: mode not applicable (never partially counted)
+        if m in HIER and not hier_ok:
+            continue  # no hierarchical heads in this model
         if m == "none" or not lesion.any():
-            out[m] = pred
+            out[m] = pred   # nothing judged diseased: every applicable fusion is the argmax map
             continue
         if m == "single":
             c = dis_sum.argmax() + 1
         elif m == "cls":
-            if cls_probs is None:
-                continue
-            c = cls_probs[0].argmax() + 1
+            c = flat[0].argmax() + 1
         elif m == "cls+pix":
-            if cls_probs is None:
-                continue
             pix = dis_sum / dis_sum.sum()
-            c = (cls_probs[0].double().clamp_min(1e-8).log() + pix.clamp_min(1e-8).log()).argmax() + 1
+            c = (flat[0].double().clamp_min(1e-8).log() + pix.clamp_min(1e-8).log()).argmax() + 1
+        elif m in HIER:
+            pix = (dis_sum / dis_sum.sum()).float()[None] if m == "hier+pix" else None
+            c = int(decode_hier(ip["name"], ip["host"], pix)[0])
         else:
             raise ValueError(m)
         o = torch.zeros_like(pred)
