@@ -79,8 +79,12 @@ def resize_pair(img, mask, f):
 
 
 def random_crop(img, mask, crop, cat_max_ratio=0.75, tries=10):
-    h, w = mask.shape
+    """mask may be (H,W) or (H,W,2) (ground truth stacked with a teacher pseudo-label, see PlantSegTrain); the
+    cat_max_ratio search always looks at channel 0 (the real ground truth) so a teacher channel never changes
+    which crop is chosen."""
+    h, w = mask.shape[:2]
     ch, cw = crop
+    gt = mask[..., 0] if mask.ndim == 3 else mask
 
     def gen():
         y = random.randint(0, max(h - ch, 0))
@@ -90,7 +94,7 @@ def random_crop(img, mask, crop, cat_max_ratio=0.75, tries=10):
     y, x = gen()
     if cat_max_ratio < 1.0:
         for _ in range(tries):
-            seg = mask[y:y + ch, x:x + cw]
+            seg = gt[y:y + ch, x:x + cw]
             labels, cnt = np.unique(seg, return_counts=True)
             cnt = cnt[labels != IGNORE_INDEX]
             if len(cnt) > 1 and cnt.max() / cnt.sum() < cat_max_ratio:
@@ -157,11 +161,12 @@ def pixel_weight_map(mask, size_w=0.0, size_ref=0.01, size_cap=4.0, bnd_w=0.0, b
 
 class PlantSegTrain(Dataset):
     def __init__(self, manifest, crop=512, scale=(2048, 512), ratio_range=(0.5, 2.0), cat_max_ratio=0.75,
-                 pixel_weights=None):
+                 pixel_weights=None, pseudo_label_dir=None):
         self.m = manifest
         self.crop = (crop, crop) if isinstance(crop, int) else tuple(crop)
         self.scale, self.ratio_range, self.cat_max_ratio = scale, ratio_range, cat_max_ratio
         self.pw = pixel_weights if pixel_weights and (pixel_weights.get("size_w", 0) or pixel_weights.get("bnd_w", 0)) else None
+        self.pseudo_label_dir = pseudo_label_dir
 
     def __len__(self):
         return len(self.m)
@@ -171,21 +176,38 @@ class PlantSegTrain(Dataset):
         img, mask = load_image(r.img), load_mask(r["mask"])
         if img.shape[:2] != mask.shape:
             raise RuntimeError(f"size mismatch after EXIF transpose: {r.stem}")
+        has_teacher = self.pseudo_label_dir is not None
+        if has_teacher:
+            # stacked as (H,W,2): channel 0 is the real ground truth (crop/flip decisions always use this
+            # channel only, see random_crop), channel 1 is the teacher ensemble's pseudo-label, carried through
+            # the identical geometric transforms (resize/crop/flip) so the two stay pixel-aligned.
+            teacher = load_mask(os.path.join(self.pseudo_label_dir, r.stem + ".png"))
+            mask = np.stack([mask, teacher], axis=-1)
         ratio = random.uniform(*self.ratio_range)
         s = (int(self.scale[0] * ratio), int(self.scale[1] * ratio))
-        img, mask = resize_pair(img, mask, rescale_keep_ratio(*mask.shape, s))
+        img, mask = resize_pair(img, mask, rescale_keep_ratio(*mask.shape[:2], s))
         img, mask = random_crop(img, mask, self.crop, self.cat_max_ratio)
         if random.random() < 0.5:
             img, mask = img[:, ::-1], mask[:, ::-1]
         img = photometric_distortion(np.ascontiguousarray(img))
         ph, pw = self.crop[0] - img.shape[0], self.crop[1] - img.shape[1]
         x = normalize(img)
-        y = torch.from_numpy(np.ascontiguousarray(mask).astype(np.int64))
+        if has_teacher:
+            gt_np, yt_np = mask[..., 0], mask[..., 1]
+        else:
+            gt_np, yt_np = mask, None
+        y = torch.from_numpy(np.ascontiguousarray(gt_np).astype(np.int64))
         if ph > 0 or pw > 0:  # pad image with 0 (after normalisation, as mmseg SegDataPreProcessor), mask with ignore
             x = torch.nn.functional.pad(x, (0, pw, 0, ph), value=0.0)
             y = torch.nn.functional.pad(y, (0, pw, 0, ph), value=IGNORE_INDEX)
         w = torch.from_numpy(pixel_weight_map(y.numpy(), **self.pw)) if self.pw else torch.zeros(0)
-        return x, y, int(r.meta_class), w
+        if has_teacher:
+            yt = torch.from_numpy(np.ascontiguousarray(yt_np).astype(np.int64))
+            if ph > 0 or pw > 0:
+                yt = torch.nn.functional.pad(yt, (0, pw, 0, ph), value=IGNORE_INDEX)
+        else:
+            yt = torch.zeros(0, dtype=torch.int64)
+        return x, y, int(r.meta_class), w, yt
 
 
 class PlantSegEval(Dataset):

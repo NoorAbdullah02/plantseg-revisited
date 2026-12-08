@@ -38,8 +38,8 @@ def test_exif_pairs_align(manifests):
 def test_train_sample_shapes_and_labels(manifests):
     ds = PlantSegTrain(manifests["train"].head(16), crop=512)
     for i in range(len(ds)):
-        x, y, c, w = ds[i]
-        assert w.numel() == 0
+        x, y, c, w, yt = ds[i]
+        assert w.numel() == 0 and yt.numel() == 0
         assert x.shape == (3, 512, 512) and y.shape == (512, 512) and x.dtype == torch.float32
         u = set(torch.unique(y).tolist())
         assert u <= {0, c, IGNORE_INDEX}, (u, c)
@@ -73,5 +73,19 @@ def test_pixel_weight_map_size_and_boundary():
 
 def test_train_dataset_returns_weights_when_enabled(manifests):
     ds = PlantSegTrain(manifests["train"].head(2), crop=512, pixel_weights=dict(size_w=1.0, bnd_w=1.0))
-    x, y, c, w = ds[0]
+    x, y, c, w, yt = ds[0]
     assert w.shape == y.shape and (w[y == IGNORE_INDEX] == 0).all() and w.max() >= 1
+
+
+def test_train_dataset_returns_teacher_label_when_enabled(manifests, tmp_path):
+    from PIL import Image
+    m = manifests["train"].head(2)
+    pdir = tmp_path / "pseudo"
+    pdir.mkdir()
+    for stem in m.stem:
+        mask = load_mask(m.set_index("stem").loc[stem, "mask"])
+        Image.fromarray((mask.astype(np.int64) * 0 + 7).astype(np.uint8)).save(pdir / f"{stem}.png")
+    ds = PlantSegTrain(m, crop=512, pseudo_label_dir=str(pdir))
+    x, y, c, w, yt = ds[0]
+    assert yt.shape == y.shape
+    assert set(torch.unique(yt).tolist()) <= {7, IGNORE_INDEX}

@@ -1,0 +1,20 @@
+model:
+  backbone: convnext_large.fb_in22k
+  grad_ckpt: true
+  vit_indices: null
+  cls_head: true
+train:
+  batch: 4
+  accum: 2
+  val_interval: 2000
+  val_fusion:
+  - none
+  - single
+  - cls
+  - cls+pix
+sched:
+  iters: 40000
+  warmup: 1500
+loss:
+  cls_w: 0.4
+seed: 4

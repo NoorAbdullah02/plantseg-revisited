@@ -34,13 +34,20 @@ class SegLoss(nn.Module):
     class_weight   : 'none' | 'inv_sqrt' (w_c ∝ prior_c^-1/2, normalised to mean 1, clipped to [0.1, 10]).
     name_w/host_w  : image-level CE on the hierarchical disease-name / host heads (P1). The targets are derived from
                      the image's flat disease id through the taxonomy, so nothing extra is labelled by hand.
+    kd_w           : ensemble-distillation term (Part B step 10): plain CE between the main-head logits and a
+                     precomputed teacher pseudo-label (the 3-seed A1 ensemble's "single"-fusion argmax on TRAIN,
+                     see scripts/generate_ensemble_pseudolabels.py). This is hard-label distillation, not soft-KL
+                     on a full probability distribution -- a deliberate simplification so the teacher's output
+                     never needs to be stored as a per-class probability map (prohibitively large on disk) or
+                     recomputed online during training (three extra ConvNeXt-L forward passes would not fit in
+                     GPU memory alongside a training student on this hardware).
     """
 
     def __init__(self, num_classes=116, aux_w=0.4, dice_w=0.0, cls_w=0.0, logit_adjust_tau=0.0,
-                 class_weight="none", prior=None, name_w=0.0, host_w=0.0):
+                 class_weight="none", prior=None, name_w=0.0, host_w=0.0, kd_w=0.0):
         super().__init__()
         self.aux_w, self.dice_w, self.cls_w, self.tau = aux_w, dice_w, cls_w, logit_adjust_tau
-        self.name_w, self.host_w = name_w, host_w
+        self.name_w, self.host_w, self.kd_w = name_w, host_w, kd_w
         if name_w or host_w:
             from src.datasets.taxonomy import taxonomy
             t = taxonomy()
@@ -76,9 +83,11 @@ class SegLoss(nn.Module):
     def _dice_full(self, logits_lr, y):
         return soft_dice_loss(F.interpolate(logits_lr.float(), y.shape[-2:], mode="bilinear", align_corners=False), y)
 
-    def forward(self, out, y, img_cls=None, pixel_w=None):
+    def forward(self, out, y, img_cls=None, pixel_w=None, teacher_y=None):
         pw = pixel_w if pixel_w is not None and pixel_w.numel() else None
         parts = {"ce": self._ce(out["seg"], y, pw)}
+        if self.kd_w and teacher_y is not None and teacher_y.numel():
+            parts["kd"] = self.kd_w * self._ce(out["seg"], teacher_y)
         if "aux" in out and self.aux_w:
             parts["aux"] = self.aux_w * self._ce(out["aux"], y)
         if self.dice_w:

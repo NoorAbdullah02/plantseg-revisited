@@ -9,6 +9,7 @@ Writes results/final/plan.json and results/final/test_commands.sh.
 """
 import json
 import os
+import re
 
 import pandas as pd
 
@@ -19,7 +20,7 @@ single = d[d.n_models == 1].copy()
 best = single.sort_values("score", ascending=False).iloc[0]
 setting = dict(fusion=best.fusion, flip=bool(best.flip), ms=bool(best.ms),
                short_side=None if pd.isna(best.short_side) else int(best.short_side), ext_cls=bool(best.ext_cls))
-proposed_family = best.run.split("_s")[0].replace("_seed1", "").replace("_seed2", "")
+proposed_family = re.sub(r"(_s0|_seed\d+)$", "", best.run)
 
 
 def pick(run):
@@ -44,7 +45,7 @@ def pick(run):
 
 
 runs = sorted(set(single.run))
-fam = lambda r: r.replace("_s0", "").replace("_seed1", "").replace("_seed2", "")
+fam = lambda r: re.sub(r"(_s0|_seed\d+)$", "", r)
 targets = [r for r in runs if fam(r) in ("A1_clshead", "A0_baseline")]
 plan = dict(rule="max (val mIoU + val mAcc)/2", selected=best[["runs", "fusion", "flip", "ms", "short_side", "ext_cls",
                                                                  "mIoU", "mAcc", "score"]].to_dict(),

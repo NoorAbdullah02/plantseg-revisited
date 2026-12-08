@@ -77,9 +77,13 @@ for run, lab in [("A0_baseline_s0", "A0 baseline"), ("A1_clshead_s0", "A1 + imag
     add(f"| {lab} | {f2(100*p['mIoU']) if p else 'n/a'} | {f2(100*p['mAcc']) if p else 'n/a'} | "
         f"{f2(100*t['mIoU']) if t else 'n/a'} | {f2(100*t['mAcc']) if t else 'n/a'} |")
 
-section("Table VI — Multi-seed (3 seeds) mean ± std, 95% CI half-width [ours-test]")
 try:
     s = pd.read_csv("results/tables/test_seed_summary.csv")
+    n_main = int(s.loc[s.family.isin(["A0_baseline", "A1_clshead"]), "n_seeds"].max())
+except Exception:
+    n_main = 3
+section(f"Table VI — Multi-seed ({n_main} seeds) mean ± std, 95% CI half-width [ours-test]")
+try:
     add(s.round(2).to_markdown(index=False))
 except Exception as e:
     add(f"not available ({e})")
