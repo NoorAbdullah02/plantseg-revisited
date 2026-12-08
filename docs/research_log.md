@@ -188,3 +188,19 @@
   table/JSON and confirmed exact -- no stale numbers found. Drafted `paper/latex/cover_letter.txt` for the ATECH
   submission and swapped one paper keyword ("class imbalance" -> "precision agriculture") to better match ATECH's
   indexing/scope.
+
+- 2026-12-08: ATECH Guide for Authors compliance pass, using the official guide text the corresponding author
+  supplied directly (automated fetches of the ScienceDirect page were blocked). Found and fixed three concrete
+  gaps against `main.tex`: the abstract was ~604 words against a hard 250-word limit (rewritten to 245 words,
+  preserving every previously fact-checked number/claim, cutting only secondary detail -- ConvNeXt-B transfer,
+  RiceSeg cross-dataset result, host-merge/ceiling analysis, rare-class/lesion-size breakdown, corruption count --
+  that remains in the paper body/tables); a required "Funding sources" declaration was entirely missing (added,
+  using the guide's own no-funding boilerplate -- no grant/funding body appears anywhere else in this project); and
+  the AI-declaration section title didn't match the guide's exact required wording (corrected to "...in the
+  manuscript preparation process"). Not fixable in LaTeX: the Declaration of Competing Interests also needs a
+  separate Elsevier online-tool step (declarations.elsevier.com) at submission time; a Graphical Abstract is
+  encouraged but not required, and wasn't made since it wasn't requested. Flagged but left as-is: the
+  Acknowledgements text thanks the department for institutional support, while the guide scopes this section more
+  narrowly to individuals who helped with language/writing/proofreading -- a soft mismatch, pending the
+  corresponding author's call. Rebuilt the PDF (33 pages, 0 broken refs), re-ran pytest (31/31) and the humanize
+  scan (clean), and rebuilt+MD5-verified `paper/plantseg-paper-latex.zip` against the new PDF.

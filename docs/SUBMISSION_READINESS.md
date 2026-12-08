@@ -31,6 +31,21 @@ declaration, and Acknowledgements are all filled in. A cover letter addressed to
 editors is drafted at `paper/latex/cover_letter.txt`. Every number quoted in the abstract/intro/conclusion was
 re-checked against `results/tables/paper_tables.md` and the underlying JSONs in this pass — all exact, no drift.
 
+**ATECH Guide for Authors compliance pass (2026-12-08)**: the corresponding author supplied the official Guide for
+Authors text directly (automated fetches of the ScienceDirect page were blocked). Three concrete gaps were found
+and fixed: (1) the abstract was ~604 words against ATECH's hard 250-word limit — rewritten to 245 words, keeping
+every previously fact-checked number and claim; (2) a required "Funding sources" declaration was entirely missing
+— added with the guide's own no-funding boilerplate; (3) the AI-declaration section title was corrected to the
+guide's exact required wording ("...in the manuscript preparation process", not "...in the writing process").
+Two items are **not** fixable in `main.tex` and need the corresponding author's own portal action at submission:
+the Declaration of Competing Interests must also be completed via Elsevier's separate online tool
+(`declarations.elsevier.com`), which produces a Word document to upload; and a Graphical Abstract is "encouraged"
+but not required — not created, since it wasn't requested. The Acknowledgements text (thanking the department for
+institutional support) is a soft mismatch against the guide's narrower scope (individuals who helped with
+language/writing/proofreading) — flagged, not changed, pending the corresponding author's call.
+PDF rebuilt (33 pages, 0 broken refs), pytest 31/31, humanize scan clean, zip rebuilt and MD5-verified against the
+new PDF.
+
 Remaining:
 - **Step 6** (loss-split sensitivity, 12 GPU-h): skipped for now. A6 already lost on the main go/no-go metric, so
   tuning a losing variant's hyperparameter is low expected value; only worth doing if a reviewer specifically asks

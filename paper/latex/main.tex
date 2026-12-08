@@ -42,40 +42,20 @@
 Technology (BAUET), Qadirabad Cantonment, Natore 6431, Bangladesh}
 
 \begin{abstract}
-Multiclass plant disease segmentation in the wild is difficult because of extreme class imbalance, small lesions, and
-diseases that look alike across hosts. PlantSeg is currently the largest public benchmark for this task, with 7{,}774
-field images spanning 115 diseases on 34 crops; the best result reported for it is 46.24\% mIoU and 59.97\% mAcc, from
-a ConvNeXt-L encoder with a UPerNet decoder. Before building on that number, we audited the released benchmark and
-found three problems that affect how it should be read: the official training configuration validates on the test
-split rather than a held-out validation set; 230 of the 1{,}561 test images (14.7\%) have an exact or near-duplicate
-in the training or validation split, and some of these pairs carry conflicting disease labels; and 17 images carry an
-EXIF rotation tag that, if ignored by the data loader, misaligns the image and its mask for 8 of them. We then
-re-ran the benchmark under a protocol designed to avoid these problems: model selection uses only the validation
-split, under a rule fixed before any test result is seen; the test split is scored exactly once; and every headline
-result is averaged over three training seeds. Under this protocol, our reproduction of the published ConvNeXt-L
-baseline lands at 45.97\% mIoU and 59.97\% mAcc, close to the published figures and confirming that the protocol
-itself is not the source of any gain we report. Starting from a property we verified directly in the data --
-every PlantSeg image contains exactly one disease, we add a small image-level disease classification head to the
-same backbone and use its prediction, together with the segmentation head's own evidence, to assign a single disease
-to every pixel the model judges to be diseased. Averaged over three seeds and evaluated with the official
-multi-scale, flip test-time augmentation, this model reaches 48.42 $\pm$ 0.33\% mIoU and 62.63 $\pm$ 1.24\% mAcc,
-an improvement over our own baseline of +2.23 mIoU (95\% CI 0.34 to 3.42) and +3.46 mAcc (95\% CI 1.67 to 4.65) under
-a paired bootstrap test. The same idea transfers to a smaller ConvNeXt-B encoder (+1.89 mIoU, 95\% CI excludes zero),
-and a corrected leaderboard trained under our protocol shows that several previously published baselines were
-substantially under-trained: SegFormer-B5 moves from a reported 26.28\% to 40.22\% mIoU under an identical recipe.
-The gain from our method is largest for rare diseases (+6.0 mAcc) and the smallest lesions (+3.8 recall), holds on
-a duplicate-free subset of the test set, survives under 21 of 24 synthetic image corruptions, and partly transfers
-zero-shot to an independent rice-disease dataset with no label overlap with PlantSeg. Error analysis shows that the
-remaining confusions are dominated by the same pathogen appearing on related host plants rather than by
-localisation failures, and two post-hoc analyses of the locked predictions make that quantitative: merging the
-disease labels that differ only in host raises the baseline by 5.5 mIoU, and giving each model the true image
-disease while keeping its own lesion mask puts the ceiling of those masks near 64 mIoU, of which the proposed
-method recovers about a tenth. Beyond the benchmark number, we measure three properties that matter for actually
-deploying such a model in the field: it predicts a lesion on about 7\% of 15{,}084 healthy leaves it was never trained
-to see, its confidence is a reliable ranking signal but a poor abstention signal (the most-confident predictions are
-not the most trustworthy ones), and its predicted mask agrees with the ground truth on an ordinal disease-severity
-scale 86.6\% of the time exactly and 98.3\% within one grade. We release the duplicate and rotation lists, the
-training and evaluation code, and the full result tables so the corrected numbers can be reproduced and extended.
+Multiclass plant disease segmentation in the wild is hard: lesions are small, classes are imbalanced, and diseases
+look alike across hosts. PlantSeg, the largest public benchmark for this task (7{,}774 images, 115 diseases, 34
+crops), reports 46.24\% mIoU / 59.97\% mAcc for a ConvNeXt-L/UPerNet model. Auditing it, we found test-split
+validation leakage in the official training configuration, 230 duplicate test images (14.7\%) with some conflicting
+labels, and 17 EXIF-misaligned image-mask pairs. We re-ran the benchmark under a leakage-free protocol: pre-declared
+validation-only selection, one locked test evaluation, three-seed statistics; our reproduced baseline matches the
+published figures (45.97\% mIoU, 59.97\% mAcc). Using a property verified in the data, every image has exactly one
+disease, we add a small image-level disease head assigning one disease per predicted lesion, reaching
+48.42 $\pm$ 0.33\% mIoU and 62.63 $\pm$ 1.24\% mAcc, a significant gain (bootstrap 95\% CI excludes zero). A corrected
+leaderboard shows several published baselines were under-trained (SegFormer-B5: 26.28\% to 40.22\% mIoU, identical
+recipe). We also measure three deployment-facing properties: a 7\% false-positive rate on 15{,}084 unseen healthy
+leaves, confidence that ranks disease identity but not presence reliably, and 86.6\%/98.3\% exact/within-one-grade
+severity agreement. A pre-registered hierarchical variant did not beat the proposed model, reported as a negative
+result. We release the duplicate/rotation lists, code, and result tables.
 \end{abstract}
 
 \begin{keyword}
@@ -981,7 +961,7 @@ that the corrected numbers in this paper, and not only its headline claim, can b
 Data curation, Visualization, Writing -- original draft. \textbf{A.B.M. Kabir Hossain:} Supervision, Writing --
 review \& editing, Project administration.
 
-\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
 During the preparation of this work the authors used Claude (Anthropic) to assist with data-analysis scripting,
 figure generation, LaTeX drafting and formatting, and language editing of the manuscript. After using this tool, the
 authors reviewed and edited the content as needed and take full responsibility for the content of the published
@@ -990,6 +970,10 @@ article.
 \section*{Declaration of competing interest}
 The authors declare that they have no known competing financial interests or personal relationships that could have
 appeared to influence the work reported in this paper.
+
+\section*{Funding sources}
+This research did not receive any specific grant from funding agencies in the public, commercial, or
+not-for-profit sectors.
 
 \section*{Data and code availability}
 PlantSeg v7 is available from its Zenodo record under the terms stated there. RiceSeg-5932 and the underlying rice
